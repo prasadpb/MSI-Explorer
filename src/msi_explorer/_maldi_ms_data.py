@@ -15,6 +15,7 @@ Maldi_MS
 # (07.02.2023)
 
 import copy
+import warnings
 import numpy as np
 from scipy import integrate
 import matplotlib.pyplot as plt
@@ -111,6 +112,7 @@ class Maldi_MS():
         self.is_norm = False
         self.is_centroid = False
         self.norm_type = 'original' # Lennart
+        self.n_unnormalizable = 0   # spectra left at zero by normalize()
 
         for i, (x, y, z) in enumerate(parser.coordinates):
             mz, intensities = parser.getspectrum(i)
@@ -410,6 +412,7 @@ class Maldi_MS():
         """
         # (18.07.2023)
         self.new_spectra = []
+        self.n_unnormalizable = 0
         self.norm_type = norm       # Lennart
         if norm == 'original':      # Lennart
             self.is_norm = False
@@ -420,9 +423,9 @@ class Maldi_MS():
 
                 filter = intensities != 0.0
                 intensities2 = intensities[filter]
-                tic = np.mean(intensities2)
+                tic = np.mean(intensities2) if intensities2.size else 0.0
 
-                intensities /= tic
+                intensities = self._scale(intensities, tic)
                 self.new_spectra.append([mz, intensities])
             self.is_norm = True
         elif norm == 'rms':               # Root mean square = Vector norm
@@ -433,10 +436,10 @@ class Maldi_MS():
                 filter = intensities != 0.0
                 intensities2 = intensities[filter]
                 square1 = np.square(intensities2)
-                mean1 = np.mean(square1)
-                rms = np.sqrt(mean1)
+                mean1 = np.mean(square1) if intensities2.size else 0.0
+                rms = np.sqrt(mean1) if intensities2.size else 0.0
 
-                intensities /= rms
+                intensities = self._scale(intensities, rms)
                 self.new_spectra.append([mz, intensities])
             self.is_norm = True
         elif norm == 'median':
@@ -446,9 +449,9 @@ class Maldi_MS():
 
                 filter = intensities != 0.0
                 intensities2 = intensities[filter]
-                median1 = np.median(intensities2)
+                median1 = np.median(intensities2) if intensities2.size else 0.0
 
-                intensities /= median1
+                intensities = self._scale(intensities, median1)
                 self.new_spectra.append([mz, intensities])
             self.is_norm = True
         elif norm == 'peak':
@@ -476,6 +479,24 @@ class Maldi_MS():
                 self.new_spectra.append([mz, intensities])
             self.is_norm = True
             self.norm_type += f" {mz0}"
+        if self.n_unnormalizable:
+            warnings.warn(
+                f"{self.n_unnormalizable} of {len(self.spectra)} spectra "
+                f"have no usable signal and were set to zero by '{norm}' "
+                "normalization",
+                RuntimeWarning,
+            )
+
+    def _scale(self, intensities, divisor):
+        """
+        divide intensities by divisor; an empty or all-zero spectrum
+        (non-finite or non-positive divisor) is set to zero and counted
+        in self.n_unnormalizable instead of becoming NaN/inf
+        """
+        if np.isfinite(divisor) and divisor > 0.0:
+            return intensities / divisor
+        self.n_unnormalizable += 1
+        return np.zeros_like(intensities)
 
     def getionimage_new(self, p, mz_value, tol=0.1, z=1, reduce_func=sum):
         """

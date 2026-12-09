@@ -1,5 +1,6 @@
 """pytest program for the class Maldi_MS in the module _maldi_ms_data.py"""
 import numpy as np
+import pytest
 from msi_explorer import napari_get_reader
 
 FILENAME = "src/msi_explorer/_tests/data/Example_Processed.imzML"
@@ -56,3 +57,36 @@ def test_get_metadata_json():
 def test_get_metadata():
     meta = maldi_ms.get_metadata()
     assert meta["pixel size x"] == 100.0
+
+
+def _fresh():
+    return reader_function(FILENAME)
+
+
+def test_normalize_matches_hand_computed():
+    ms = _fresh()
+    raw = np.copy(ms.spectra[0][1])
+    nz = raw[raw != 0.0]
+    expected = {
+        "tic": np.mean(nz),
+        "rms": np.sqrt(np.mean(nz**2)),
+        "median": np.median(nz),
+    }
+    for norm, divisor in expected.items():
+        ms.normalize(norm)
+        assert np.allclose(ms.new_spectra[0][1], raw / divisor)
+        assert ms.n_unnormalizable == 0
+
+
+def test_normalize_all_zero_spectrum_is_not_nan():
+    for norm in ("tic", "rms", "median"):
+        ms = _fresh()
+        ms.spectra[0][1] = np.zeros_like(ms.spectra[0][1])
+        with pytest.warns(RuntimeWarning, match="no usable signal"):
+            ms.normalize(norm)
+        out = ms.new_spectra[0][1]
+        assert np.all(np.isfinite(out)) and not out.any()
+        assert ms.n_unnormalizable == 1
+        # other spectra are still normalized
+        assert np.all(np.isfinite(ms.new_spectra[1][1]))
+        assert ms.new_spectra[1][1].any()

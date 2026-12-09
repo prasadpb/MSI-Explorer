@@ -114,3 +114,26 @@ def zoom_window(mz, width, bounds):
     if high > b_high:
         low, high = b_high - width, b_high
     return low, high
+
+
+def acquired_range(spectra):
+    """(min, max) m/z over all spectra; None if there is no data."""
+    lows = [float(np.min(s[0])) for s in spectra if len(s[0])]
+    highs = [float(np.max(s[0])) for s in spectra if len(s[0])]
+    if not lows:
+        return None
+    return min(lows), max(highs)
+
+
+def in_range(mz, rng, margin=0.0):
+    """True if mz lies within rng (low, high), widened by margin."""
+    if rng is None:
+        return False
+    return rng[0] - margin <= mz <= rng[1] + margin
+
+
+def nearest_pixel(coordinates, x, y):
+    """Index of the pixel closest to (x, y); coordinates are (x, y, z)."""
+    xs = np.array([c[0] for c in coordinates], dtype=float)
+    ys = np.array([c[1] for c in coordinates], dtype=float)
+    return int(np.argmin((xs - x) ** 2 + (ys - y) ** 2))

@@ -24,7 +24,7 @@ import os
 from pyimzml.ImzMLParser import ImzMLParser, getionimage, _bisect_spectrum
 import time
 from numba import jit
-from ._plot_utils import spectrum_type_from_metadata
+from ._plot_utils import acquired_range, spectrum_type_from_metadata
 
 class Maldi_MS():
     """
@@ -123,6 +123,7 @@ class Maldi_MS():
         self.metadata = parser.metadata.pretty()        # nested dictionary
         self.declared_type = spectrum_type_from_metadata(self.metadata)
         self.num_spectra = len(self.coordinates)        # number of spectra
+        self.mz_range = acquired_range(self.spectra)    # (min, max) m/z
 
     def check_i(self, i: int):
         """

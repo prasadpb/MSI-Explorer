@@ -127,3 +127,12 @@ def test_table_rows():
     assert rows[0]["rank"] == 1 and rows[0]["m/z"] == 200.0
     assert rows[0]["name"] == "Glc" and rows[0]["pixels detected"] == 4
     assert rows[1]["name"] == "" and rows[1]["pixels detected"] == 2
+
+
+def test_split_by_range_partitions_targets():
+    from msi_explorer._targeted import split_by_range
+
+    inside, outside = split_by_range(["120.5", "837.5318", "553.25", 90.0],
+                                     (100.5, 553.2), margin=0.1)
+    assert inside == [0, 2] and outside == [1, 3]
+    assert split_by_range(["1"], None) == ([], [0])

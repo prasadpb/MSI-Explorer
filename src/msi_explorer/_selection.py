@@ -29,6 +29,7 @@ from ._database import DatabaseWindow
 from ._targeted_window import TargetedWindow
 from ._plot_utils import (
     SYNC_WINDOW,
+    in_range,
     layer_mz,
     ppm_to_da,
     y_limits,
@@ -375,6 +376,7 @@ class SelectionWindow(QWidget):
         # image layers <-> spectrum synchronisation
         self._marker_mzs = []
         self._marker_lines = []
+        self._note_artist = None
         self._suppress_zoom = False
         self._connect_viewer_events()
 
@@ -542,17 +544,59 @@ class SelectionWindow(QWidget):
             and self.ms_object is not None
         )
 
+    def _acquired_range(self):
+        """(low, high) m/z acquired in the whole dataset"""
+        rng = getattr(getattr(self, "ms_object", None), "mz_range", None)
+        if rng is None and getattr(self, "current_spectrum", None) is not None:
+            spectrum = np.asarray(self.current_spectrum)
+            rng = (float(spectrum[0].min()), float(spectrum[0].max()))
+        return rng
+
     def _draw_markers(self):
-        """Solid red line at the m/z of each selected ion image"""
-        for line in self._marker_lines:
+        """
+        Dotted red line at the m/z of each selected ion image, and a short
+        note when an m/z is outside the acquired range or has no signal in
+        the spectrum shown
+        """
+        for artist in self._marker_lines + [getattr(self, "_note_artist", None)]:
+            if artist is None:
+                continue
             try:
-                line.remove()
+                artist.remove()
             except (ValueError, NotImplementedError):
                 pass
+        self._note_artist = None
+        rng = self._acquired_range()
+        inside = [mz for mz in self._marker_mzs if in_range(mz, rng)]
+        outside = [mz for mz in self._marker_mzs if not in_range(mz, rng)]
         self._marker_lines = [
-            self.axes.axvline(mz, color="red", linewidth=2, alpha=0.9)
-            for mz in self._marker_mzs
+            self.axes.axvline(
+                mz, color="red", linewidth=1.2, linestyle=":", alpha=0.95
+            )
+            for mz in inside
         ]
+        notes = [
+            f"m/z {mz:.4f} is outside the acquired range "
+            f"{rng[0]:.1f}-{rng[1]:.1f}"
+            for mz in outside[:3]
+        ]
+        if len(outside) > 3:
+            notes.append(f"... and {len(outside) - 3} more outside the range")
+        spectrum = getattr(self, "current_spectrum", None)
+        if spectrum is not None:
+            data = np.asarray(spectrum)
+            half = SYNC_WINDOW / 2
+            for mz in inside[:3]:
+                near = (data[0] >= mz - half) & (data[0] <= mz + half)
+                if not np.any(data[1][near] > 0):
+                    notes.append(
+                        f"no signal in this spectrum near m/z {mz:.4f}"
+                    )
+        if notes:
+            self._note_artist = self.axes.text(
+                0.01, 0.99, "\n".join(notes), transform=self.axes.transAxes,
+                va="top", ha="left", fontsize=8, color="dimgray",
+            )
         self.canvas.draw_idle()
 
     def sync_markers(self):
@@ -562,12 +606,11 @@ class SelectionWindow(QWidget):
     def zoom_to(self, mz):
         """Show a SYNC_WINDOW wide m/z window centred on mz"""
         spectrum = np.asarray(self.current_spectrum)
-        bounds = (float(spectrum[0].min()), float(spectrum[0].max()))
-        low, high = zoom_window(mz, SYNC_WINDOW, bounds)
+        low, high = zoom_window(mz, SYNC_WINDOW, self._acquired_range())
         self.axes.set_xlim(low, high)
         mask = (spectrum[0] >= low) & (spectrum[0] <= high)
-        if np.any(mask):
-            self.axes.set_ylim(*y_limits(spectrum[1][mask]))
+        values = spectrum[1][mask] if np.any(mask) else spectrum[1]
+        self.axes.set_ylim(*y_limits(values))
         self.canvas.draw_idle()
 
     def _on_active_layer(self, event=None):
@@ -575,7 +618,12 @@ class SelectionWindow(QWidget):
         try:
             self.sync_markers()
             mz = self._active_mz()
-            if mz is not None and self._has_spectrum() and not self._suppress_zoom:
+            if (
+                mz is not None
+                and self._has_spectrum()
+                and not self._suppress_zoom
+                and in_range(mz, self._acquired_range())
+            ):
                 self.zoom_to(mz)
         except Exception as error:  # never break the napari event loop
             print(f"spectrum sync failed: {error}")
@@ -591,7 +639,11 @@ class SelectionWindow(QWidget):
         try:
             self.sync_markers()
             mz = self._active_mz()
-            if mz is not None and self._has_spectrum():
+            if (
+                mz is not None
+                and self._has_spectrum()
+                and in_range(mz, self._acquired_range())
+            ):
                 low, high = self.axes.get_xlim()
                 if not low <= mz <= high:
                     self.zoom_to(mz)
@@ -623,6 +675,7 @@ class SelectionWindow(QWidget):
         if style == "Auto":
             style = "Stems" if self.ms_object.check_centroid() else "Line"
         self._marker_lines = []  # removed together with the cleared axes
+        self._note_artist = None
         if style == "Stems":
             self.axes.stem(*spectrum, markerfmt=" ", basefmt=" ")
         else:

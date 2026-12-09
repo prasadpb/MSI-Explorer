@@ -93,3 +93,23 @@ def table_rows(keep, targets, annotations, adduct, total, coverage, n_pixels):
             "pixels detected": int(round(coverage[idx] * n_pixels)),
         })
     return rows
+
+
+def split_by_range(targets, rng, margin=0.0):
+    """
+    Separate targets that lie inside the acquired m/z range from the others.
+
+    targets : sequence of m/z (float or numeric text)
+    rng : (low, high) or None
+    margin : Da; targets this far outside still count as inside
+
+    Returns (inside_indices, outside_indices) as lists of positions.
+    """
+    inside, outside = [], []
+    for i, t in enumerate(targets):
+        mz = float(t)
+        if rng is not None and rng[0] - margin <= mz <= rng[1] + margin:
+            inside.append(i)
+        else:
+            outside.append(i)
+    return inside, outside

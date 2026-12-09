@@ -23,6 +23,7 @@ import cv2
 
 from ._selection import SelectionWindow
 from ._metadata import MetadataWindow
+from ._plot_utils import nearest_pixel
 from ._reader import open_dialog, napari_get_reader
 
 # if TYPE_CHECKING:
@@ -241,7 +242,10 @@ class MSI_Explorer(QWidget):
         # Take spectrum from the center as a default spectrum
         x = int(self.ms_object.get_metadata()["max count x"] / 2)
         y = int(self.ms_object.get_metadata()["max count y"] / 2)
-        index = self.ms_object.get_index(y, x)
+        # the centre pixel may lie outside irregularly shaped tissue:
+        # use the acquired pixel nearest to it
+        index = nearest_pixel(self.ms_object.coordinates, x, y)
+        x, y = self.ms_object.coordinates[index][:2]
         title = f"Original {(x,y)}, #{index}"
         self.selection_window.set_data(
             self.ms_object, self.ms_object.get_spectrum(index)

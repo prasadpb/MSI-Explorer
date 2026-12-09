@@ -6,6 +6,7 @@ import numpy as np
 from napari.qt.threading import thread_worker
 from qtpy.QtGui import QDoubleValidator
 from qtpy.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFileDialog,
     QFormLayout,
@@ -20,7 +21,13 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from ._targeted import batch_ion_images, rank_targets, table_rows
+from ._plot_utils import ppm_to_da
+from ._targeted import (
+    batch_ion_images,
+    rank_targets,
+    split_by_range,
+    table_rows,
+)
 
 CHUNK = 50  # pixels processed between progress updates
 
@@ -87,6 +94,11 @@ class TargetedWindow(QWidget):
         form.addRow("Show top N ions", self.top_n)
         form.addRow("Rank by", self.rank_by)
         form.addRow("Display as", self.output)
+        self.show_empty = QCheckBox("Show ions without signal")
+        self.show_empty.setToolTip(
+            "Off: ions whose image is empty are left out of the list"
+        )
+        form.addRow("", self.show_empty)
         self.layout().addLayout(form)
 
         self.progress = QProgressBar()
@@ -119,8 +131,26 @@ class TargetedWindow(QWidget):
         except ValueError:
             self.status.setText("Enter a valid tolerance.")
             return
-        self.targets = list(sel.modified_metabolites)  # m/z keys as text
         ms = sel.ms_object
+        keys = list(sel.modified_metabolites)  # m/z keys as text
+        rng = getattr(ms, "mz_range", None)
+        if rng is not None:
+            margin = tol if self.unit.currentText() == "Da" else \
+                ppm_to_da(rng[1], tol)
+            inside, outside = split_by_range(keys, rng, margin)
+        else:
+            inside, outside = list(range(len(keys))), []
+        self.targets = [keys[i] for i in inside]
+        self.n_outside = len(outside)
+        self.range_text = (
+            f"{rng[0]:.1f}-{rng[1]:.1f}" if rng is not None else "?"
+        )
+        if not self.targets:
+            self.status.setText(
+                f"All {len(keys)} ions are outside the acquired m/z range "
+                f"{self.range_text}."
+            )
+            return
         self.n_pixels = ms.num_spectra
         self.shape = (
             int(max(c[1] for c in ms.coordinates)),
@@ -149,9 +179,15 @@ class TargetedWindow(QWidget):
         sel = self.selection
         by = "coverage" if self.rank_by.currentText() == "pixel coverage" \
             else "total"
-        keep, dropped, total, coverage = rank_targets(
-            images, by=by, top_n=self.top_n.value()
-        )
+        _, _, total, coverage = rank_targets(images, by=by, top_n=0)
+        has_signal = total > 0
+        pool = np.arange(len(images)) if self.show_empty.isChecked() \
+            else np.flatnonzero(has_signal)
+        n_empty = int((~has_signal).sum())
+        key = coverage if by == "coverage" else total
+        order = pool[np.argsort(-key[pool], kind="stable")]
+        keep = order[: self.top_n.value()]
+        dropped = len(order) - len(keep)
         self.images = images
         self.keep = keep
         self.rows = table_rows(
@@ -159,8 +195,18 @@ class TargetedWindow(QWidget):
             sel.combobox_adduct.currentText(), total, coverage, self.n_pixels,
         )
         msg = f"{len(keep)} ion images shown"
+        extra = []
         if dropped:
-            msg += f" ({dropped} lower-ranked ions not shown)"
+            extra.append(f"{dropped} lower-ranked not shown")
+        if n_empty and not self.show_empty.isChecked():
+            extra.append(f"{n_empty} without signal hidden")
+        if self.n_outside:
+            extra.append(
+                f"{self.n_outside} outside the acquired range "
+                f"{self.range_text} skipped"
+            )
+        if extra:
+            msg += " (" + "; ".join(extra) + ")"
         self.status.setText(msg)
         self.btn_csv.setEnabled(bool(self.rows))
         self.btn_images.setEnabled(bool(self.rows))

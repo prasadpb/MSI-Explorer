@@ -91,3 +91,28 @@ def test_zoom_window_centred_clamped_and_wide():
     assert zoom_window(101.0, 5.0, (100.0, 200.0)) == (100.0, 105.0)
     assert zoom_window(199.0, 5.0, (100.0, 200.0)) == (195.0, 200.0)
     assert zoom_window(150.0, 5.0, (149.0, 151.0)) == (149.0, 151.0)
+
+
+def test_acquired_range_in_range_and_nearest_pixel():
+    from msi_explorer._plot_utils import acquired_range, in_range, nearest_pixel
+
+    spectra = [[np.array([120.0, 300.0]), np.array([1.0, 2.0])],
+               [np.array([100.5, 553.2]), np.array([1.0, 2.0])],
+               [np.array([]), np.array([])]]
+    assert acquired_range(spectra) == (100.5, 553.2)
+    assert acquired_range([]) is None
+    rng = (100.5, 553.2)
+    assert in_range(419.28, rng) and not in_range(837.5, rng)
+    assert in_range(553.25, rng, margin=0.1) and not in_range(1.0, None)
+    coords = [(1, 1, 1), (10, 1, 1), (9, 9, 1)]  # centre (5, 5) is a hole
+    assert nearest_pixel(coords, 8, 8) == 2
+    assert nearest_pixel(coords, 1, 2) == 0
+
+
+def test_example_file_has_acquired_range():
+    from msi_explorer import napari_get_reader
+
+    f = "src/msi_explorer/_tests/data/Example_Processed.imzML"
+    rng = napari_get_reader(f)(f).mz_range
+    assert rng == (pytest.approx(100.0833, abs=1e-3),
+                   pytest.approx(799.9167, abs=1e-3))

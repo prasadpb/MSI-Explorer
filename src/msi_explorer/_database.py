@@ -1,4 +1,3 @@
-import csv
 import os
 from qtpy.QtWidgets import (
     QWidget,
@@ -9,8 +8,10 @@ from qtpy.QtWidgets import (
     QCheckBox,
     QPushButton,
     QGroupBox,
+    QMessageBox,
 )
 
+from ._dbio import read_database
 from ._writer import create_new_database, write_file
 from ._reader import select_directory
 
@@ -164,31 +165,41 @@ class DatabaseWindow(QWidget):
         """
         Reads data from selected databases, sets data in parent widget and triggers update
         """
-        metabolites = {}
-        key_list = []
-        for i in range(len(self.checkboxes)):
-            if self.checkboxes[i].isChecked():
-                with open(
-                    self.db_directory
-                    + self.checkboxes[i].text()
-                    + ".csv",
-                    newline="",
-                ) as csvfile:
-                    database_reader = csv.reader(
-                        csvfile, delimiter=",", quotechar='"'
-                    )
-                    for row in database_reader:
-                        # handle pontential m/z collision
-                        if not row[0] in key_list:
-                            metabolites[row[0]] = [(row[1], row[2])]
-                            key_list.append(row[0])
-                        else:
-                            if (row[1], row[2]) not in metabolites[row[0]]:
-                                metabolites[row[0]].append((row[1], row[2]))
+        try:
+            metabolites = {}
+            problems = []
+            for checkbox in self.checkboxes:
+                if not checkbox.isChecked():
+                    continue
+                path = self.db_directory + checkbox.text() + ".csv"
+                entries, skipped = read_database(path)
+                if skipped:
+                    problems.append((checkbox.text(), skipped))
+                for mz, name, description in entries:
+                    # handle potential m/z collision
+                    known = metabolites.setdefault(mz, [])
+                    if (name, description) not in known:
+                        known.append((name, description))
 
-        key_list = sorted(key_list, key=float)
-        metabolites_sorted = {key: metabolites[key] for key in key_list}
-        self.parent.metabolites = metabolites_sorted
-        self.parent.modified_metabolites = self.parent.metabolites
-        self.parent.update_mzs()
+            key_list = sorted(metabolites, key=float)
+            metabolites_sorted = {key: metabolites[key] for key in key_list}
+            self.parent.metabolites = metabolites_sorted
+            self.parent.modified_metabolites = self.parent.metabolites
+            self.parent.update_mzs()
+        except Exception as error:  # keep the plug-in usable
+            QMessageBox.warning(
+                self, "Database could not be loaded", f"{type(error).__name__}: {error}"
+            )
+            return
+        if problems:
+            lines = []
+            for name, skipped in problems:
+                lines.append(f"{name}: {len(skipped)} row(s) skipped")
+                for line_number, row in skipped[:5]:
+                    lines.append(f"   line {line_number}: {', '.join(row)[:80]}")
+            QMessageBox.information(
+                self,
+                "Some database rows were skipped",
+                "The first column must be the m/z value.\n\n" + "\n".join(lines),
+            )
         self.close()

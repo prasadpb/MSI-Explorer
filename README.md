@@ -125,7 +125,7 @@ The features of the database function are
 
 ![Database_search](https://github.com/nmmtsaw/MSI-Explorer_User-Manual/assets/127961719/ca7d943a-1b6b-4cba-bf4d-934ee574cc61)
 
-Users can customize the database with exact mass, molecule name, or molecular formula. The format should be as shown in the table and the headers are not needed in the database.
+Users can customize the database with exact mass, molecule name, or molecular formula. The format should be as shown in the table (columns: m/z, name, formula or description). A header row is optional and is ignored; empty lines are skipped, and rows whose first column is not a number are skipped with a message.
 
 Exact mass | Molecule name | Molecula formula
 ------- | -------- | --------

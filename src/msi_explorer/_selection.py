@@ -26,6 +26,7 @@ import napari
 from PIL import ImageFont, ImageDraw, Image
 
 from ._database import DatabaseWindow
+from ._segmentation_window import SegmentationWindow
 from ._targeted_window import TargetedWindow
 from ._plot_utils import (
     SYNC_WINDOW,
@@ -167,6 +168,13 @@ class SelectionWindow(QWidget):
             "(top N by intensity), as a stack or layers"
         )
         btn_targeted.clicked.connect(self.open_targeted_window)
+        btn_segmentation = QPushButton("Segmentation")
+        btn_segmentation.setMaximumWidth(120)
+        btn_segmentation.setToolTip(
+            "Unsupervised segmentation: PCA + k-means, spatially-aware "
+            "hierarchical (Ward) or NMF"
+        )
+        btn_segmentation.clicked.connect(self.open_segmentation_window)
         self.label_selected_db = QLabel("none selected")
         self.label_selected_db.setMaximumWidth(260)
         self.selected_databases = []
@@ -333,6 +341,7 @@ class SelectionWindow(QWidget):
         database_frame.layout().addWidget(btn_select_database)
         database_frame.layout().addWidget(self.label_selected_db)
         database_frame.layout().addWidget(btn_targeted)
+        database_frame.layout().addWidget(btn_segmentation)
 
         self.layout().addWidget(database_frame)
         self.layout().addWidget(line_3)
@@ -720,6 +729,16 @@ class SelectionWindow(QWidget):
             return
         self.targeted_window = TargetedWindow(self)
         self.targeted_window.show()
+
+    def open_segmentation_window(self):
+        """
+        Opens a [SegmentationWindow] for the loaded dataset
+        """
+        if not hasattr(self, "ms_object"):
+            print("Load data first")
+            return
+        self.segmentation_window = SegmentationWindow(self)
+        self.segmentation_window.show()
 
     def select_database(self):
         """

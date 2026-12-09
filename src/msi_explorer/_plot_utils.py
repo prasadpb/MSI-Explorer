@@ -1,0 +1,65 @@
+"""Pure helper functions for the spectrum plot (no Qt/napari imports)."""
+import json
+
+import numpy as np
+
+
+def zoom_limits(xlim, xdata, factor, bounds):
+    """
+    New x-limits after zooming around xdata.
+
+    Parameters
+    ----------
+    xlim : (float, float)
+        current (low, high) limits
+    xdata : float
+        m/z under the cursor; stays at the same relative screen position
+    factor : float
+        < 1 zooms in, > 1 zooms out
+    bounds : (float, float)
+        (low, high) of the data; the result never exceeds it
+    """
+    low, high = xlim
+    b_low, b_high = bounds
+    new_low = xdata - (xdata - low) * factor
+    new_high = xdata + (high - xdata) * factor
+    if new_high - new_low >= b_high - b_low:
+        return b_low, b_high
+    # shift (not shrink) the window back inside the data range
+    if new_low < b_low:
+        new_high += b_low - new_low
+        new_low = b_low
+    if new_high > b_high:
+        new_low -= new_high - b_high
+        new_high = b_high
+    return new_low, new_high
+
+
+def ppm_to_da(mz, ppm):
+    """Convert a tolerance in ppm to Da at the given m/z."""
+    return abs(mz) * ppm * 1e-6
+
+
+def visible_ymax(mz, intensities, xlim):
+    """Largest intensity within xlim (0.0 if no points are visible)."""
+    mask = (mz >= xlim[0]) & (mz <= xlim[1])
+    if not np.any(mask):
+        return 0.0
+    return float(np.max(intensities[mask]))
+
+
+def spectrum_type_from_metadata(metadata):
+    """
+    Read the declared spectrum type from imzML metadata.
+
+    Returns 'centroid', 'profile' or None when it is not declared.
+    Uses the PSI-MS terms MS:1000127 (centroid) / MS:1000128 (profile).
+    """
+    text = json.dumps(metadata, default=str).lower()
+    centroid = "centroid spectrum" in text or "ms:1000127" in text
+    profile = "profile spectrum" in text or "ms:1000128" in text
+    if centroid and not profile:
+        return "centroid"
+    if profile and not centroid:
+        return "profile"
+    return None

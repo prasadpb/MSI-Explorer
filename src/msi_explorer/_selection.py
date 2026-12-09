@@ -2,6 +2,7 @@ import csv
 import os
 import math
 import cv2
+from qtpy.QtGui import QDoubleValidator
 from qtpy.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -25,6 +26,7 @@ import napari
 from PIL import ImageFont, ImageDraw, Image
 
 from ._database import DatabaseWindow
+from ._plot_utils import ppm_to_da, visible_ymax, zoom_limits
 from ._true_mean_spec import get_true_mean_spec
 from ._writer import save_dialog
 from ._spectre_du_roi import spectre_du_roi
@@ -129,6 +131,11 @@ class SelectionWindow(QWidget):
         label_adduct = QLabel("Adduct")
         label_adduct.setMaximumWidth(80)
 
+        label_target = QLabel("Target m/z")
+        label_target.setMaximumWidth(100)
+        label_plot_style = QLabel("Plot style")
+        label_plot_style.setMaximumWidth(100)
+
         self.label_mz_annotation = QLabel("Annotation")
         self.label_mz_annotation.setMinimumWidth(200)
         self.label_mz_annotation.setMaximumWidth(600)
@@ -197,6 +204,35 @@ class SelectionWindow(QWidget):
 
         self.lineedit_mz_filter.editingFinished.connect(self.filter_mzs)
 
+        # Direct target m/z input (independent of the databases)
+        self.lineedit_target_mz = QLineEdit()
+        self.lineedit_target_mz.setMaximumWidth(120)
+        self.lineedit_target_mz.setPlaceholderText("e.g. 140.0673")
+        self.lineedit_target_mz.setValidator(QDoubleValidator(0.0, 1e6, 6))
+        self.lineedit_target_mz.returnPressed.connect(self.display_target_mz)
+        self.lineedit_target_tol = QLineEdit("0.1")
+        self.lineedit_target_tol.setMaximumWidth(70)
+        self.lineedit_target_tol.setValidator(QDoubleValidator(0.0, 1e6, 6))
+        self.lineedit_target_tol.returnPressed.connect(self.display_target_mz)
+        self.combobox_target_unit = QComboBox()
+        self.combobox_target_unit.addItems(["Da", "ppm"])
+        self.combobox_target_unit.setToolTip("Unit of the tolerance (+/-)")
+        self.btn_target_show = QPushButton("Show")
+        self.btn_target_show.setMaximumWidth(70)
+        self.btn_target_show.clicked.connect(self.display_target_mz)
+
+        # Spectrum drawing style
+        self.combobox_plot_style = QComboBox()
+        self.combobox_plot_style.addItems(["Auto", "Line", "Stems"])
+        self.combobox_plot_style.setToolTip(
+            "Auto: follows the spectrum type declared in the imzML file"
+        )
+        self.combobox_plot_style.currentTextChanged.connect(
+            lambda _: self.reset_plot()
+            if hasattr(self, "current_spectrum")
+            else None
+        )
+
         # Comboboxes
         self.combobox_mz = QComboBox()
         self.combobox_mz.setMinimumWidth(100)
@@ -247,6 +283,18 @@ class SelectionWindow(QWidget):
         visual_buttons.layout().addWidget(self.btn_export_spectrum_plot)
 
         self.layout().addWidget(visual_buttons)
+
+        target_frame = QWidget()
+        target_frame.setLayout(QHBoxLayout())
+        target_frame.layout().addWidget(label_target)
+        target_frame.layout().addWidget(self.lineedit_target_mz)
+        target_frame.layout().addWidget(QLabel("\u00b1"))
+        target_frame.layout().addWidget(self.lineedit_target_tol)
+        target_frame.layout().addWidget(self.combobox_target_unit)
+        target_frame.layout().addWidget(self.btn_target_show)
+        target_frame.layout().addWidget(label_plot_style)
+        target_frame.layout().addWidget(self.combobox_plot_style)
+        self.layout().addWidget(target_frame)
         self.layout().addWidget(line_1)
 
         mean_frame = QWidget()
@@ -370,6 +418,9 @@ class SelectionWindow(QWidget):
         def onselect(min, max):
             if not hasattr(self, "current_spectrum"):
                 return
+            low, high = self.axes.get_xlim()
+            if max - min < (high - low) * 0.01:
+                return  # a click or double-click, not a drag
             min_bound_data = self.current_spectrum[
                 :, self.current_spectrum[0, :] >= min
             ]
@@ -379,7 +430,70 @@ class SelectionWindow(QWidget):
         self.selector = SpanSelector(
             axes, onselect=onselect, direction="horizontal"
         )
+        canvas.mpl_connect("scroll_event", self.on_scroll)
+        canvas.mpl_connect("button_press_event", self.on_plot_click)
         return canvas
+
+    def on_scroll(self, event):
+        """Mouse wheel zooms the m/z axis around the cursor."""
+        if (
+            not hasattr(self, "current_spectrum")
+            or event.inaxes is not self.axes
+            or event.xdata is None
+        ):
+            return
+        mz, intensities = self.current_spectrum[0], self.current_spectrum[1]
+        factor = 1 / 1.25 if event.button == "up" else 1.25
+        xlim = zoom_limits(
+            self.axes.get_xlim(),
+            event.xdata,
+            factor,
+            (float(mz.min()), float(mz.max())),
+        )
+        self.axes.set_xlim(xlim)
+        ymax = visible_ymax(mz, intensities, xlim)
+        if ymax > 0:
+            self.axes.set_ylim(0, ymax * 1.05)
+        self.canvas.draw_idle()
+
+    def on_plot_click(self, event):
+        """Double-click on the spectrum shows the ion image at that m/z."""
+        if (
+            not event.dblclick
+            or event.button != 1
+            or event.inaxes is not self.axes
+            or event.xdata is None
+            or not hasattr(self, "ms_object")
+        ):
+            return
+        self.display_image(event.xdata)
+        self.mark_mz(event.xdata)
+
+    def mark_mz(self, mz):
+        """Draw a dashed vertical line at mz (replaces the previous one)."""
+        if getattr(self, "_mz_marker", None) is not None:
+            try:
+                self._mz_marker.remove()
+            except ValueError:
+                pass
+        self._mz_marker = self.axes.axvline(
+            mz, color="tab:red", linestyle="--", linewidth=1, alpha=0.8
+        )
+        self.canvas.draw_idle()
+
+    def display_target_mz(self):
+        """Show the ion image for the typed target m/z and tolerance."""
+        if not hasattr(self, "ms_object"):
+            return
+        try:
+            mz = float(self.lineedit_target_mz.text().replace(",", "."))
+            tol = float(self.lineedit_target_tol.text().replace(",", "."))
+        except ValueError:
+            return
+        if self.combobox_target_unit.currentText() == "ppm":
+            tol = ppm_to_da(mz, tol)
+        self.display_image(mz, tol)
+        self.mark_mz(mz)
 
     def plot_spectrum(self, spectrum=None, title=None):
         if title is None:
@@ -389,10 +503,14 @@ class SelectionWindow(QWidget):
         self.axes.set_ylabel("intensity")
         if spectrum is None:
             spectrum = self.current_spectrum
-        if self.ms_object.check_centroid():
-            self.axes.stem(*spectrum, markerfmt = " ")
+        style = self.combobox_plot_style.currentText()
+        if style == "Auto":
+            style = "Stems" if self.ms_object.check_centroid() else "Line"
+        self._mz_marker = None
+        if style == "Stems":
+            self.axes.stem(*spectrum, markerfmt=" ", basefmt=" ")
         else:
-            self.axes.plot(*spectrum)
+            self.axes.plot(*spectrum, linewidth=0.8)
         self.axes.ticklabel_format(useOffset=False)
         self.axes.set_title(title)
         self.canvas.draw()

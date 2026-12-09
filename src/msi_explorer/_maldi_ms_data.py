@@ -24,6 +24,7 @@ import os
 from pyimzml.ImzMLParser import ImzMLParser, getionimage, _bisect_spectrum
 import time
 from numba import jit
+from ._plot_utils import spectrum_type_from_metadata
 
 class Maldi_MS():
     """
@@ -120,6 +121,7 @@ class Maldi_MS():
             self.coordinates.append((x, y, z))          # list of tuples
 
         self.metadata = parser.metadata.pretty()        # nested dictionary
+        self.declared_type = spectrum_type_from_metadata(self.metadata)
         self.num_spectra = len(self.coordinates)        # number of spectra
 
     def check_i(self, i: int):
@@ -646,6 +648,9 @@ class Maldi_MS():
         # (29.09.2023)
         if self.is_centroid:
             return True
+        elif self.declared_type is not None:
+            # trust the imzML metadata (MS:1000127 / MS:1000128)
+            return self.declared_type == 'centroid'
         else:
             n = self.num_spectra
             i = int(n / 2)

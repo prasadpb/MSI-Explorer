@@ -27,7 +27,14 @@ from PIL import ImageFont, ImageDraw, Image
 
 from ._database import DatabaseWindow
 from ._targeted_window import TargetedWindow
-from ._plot_utils import ppm_to_da, y_limits, zoom_limits
+from ._plot_utils import (
+    SYNC_WINDOW,
+    layer_mz,
+    ppm_to_da,
+    y_limits,
+    zoom_limits,
+    zoom_window,
+)
 from ._true_mean_spec import get_true_mean_spec
 from ._writer import save_dialog
 from ._spectre_du_roi import spectre_du_roi
@@ -159,6 +166,9 @@ class SelectionWindow(QWidget):
             "(top N by intensity), as a stack or layers"
         )
         btn_targeted.clicked.connect(self.open_targeted_window)
+        self.label_selected_db = QLabel("none selected")
+        self.label_selected_db.setMaximumWidth(260)
+        self.selected_databases = []
         self.btn_select_roi = QPushButton("Select ROI for mean spectrum")
         self.btn_select_roi.setMaximumWidth(225)
         self.btn_roi_mean = QPushButton("Calculate mean spectrum for ROI")
@@ -202,7 +212,7 @@ class SelectionWindow(QWidget):
         self.radio_btn_replace_layer.setMaximumWidth(180)
         radio_btn_add_layer = QRadioButton("Multi")
         radio_btn_add_layer.setMaximumWidth(80)
-        self.radio_btn_replace_layer.toggle()
+        radio_btn_add_layer.setChecked(True)  # Multi is the default
 
         # Lineedits
         self.lineedit_mz_range = QLineEdit("0.1")
@@ -320,6 +330,7 @@ class SelectionWindow(QWidget):
         database_frame.setLayout(QHBoxLayout())
         database_frame.layout().addWidget(label_select_database)
         database_frame.layout().addWidget(btn_select_database)
+        database_frame.layout().addWidget(self.label_selected_db)
         database_frame.layout().addWidget(btn_targeted)
 
         self.layout().addWidget(database_frame)
@@ -360,6 +371,12 @@ class SelectionWindow(QWidget):
         display_mode_frame.layout().addWidget(radio_btn_add_layer)
 
         self.layout().addWidget(display_mode_frame)
+
+        # image layers <-> spectrum synchronisation
+        self._marker_mzs = []
+        self._marker_lines = []
+        self._suppress_zoom = False
+        self._connect_viewer_events()
 
         @self.viewer.bind_key("s")
         def read_cursor_position(viewer):
@@ -476,20 +493,110 @@ class SelectionWindow(QWidget):
             or not hasattr(self, "ms_object")
         ):
             return
-        self.display_image(event.xdata)
-        self.mark_mz(event.xdata)
+        self._suppress_zoom = True  # the user is already looking at this m/z
+        try:
+            self.display_image(event.xdata)
+        finally:
+            self._suppress_zoom = False
 
-    def mark_mz(self, mz):
-        """Draw a dashed vertical line at mz (replaces the previous one)."""
-        if getattr(self, "_mz_marker", None) is not None:
-            try:
-                self._mz_marker.remove()
-            except ValueError:
-                pass
-        self._mz_marker = self.axes.axvline(
-            mz, color="tab:red", linestyle="--", linewidth=1, alpha=0.8
+    # ---- image layers <-> spectrum synchronisation --------------------
+    def _connect_viewer_events(self):
+        selection = self.viewer.layers.selection
+        selection.events.active.connect(self._on_active_layer)
+        selection.events.changed.connect(self._on_selection_changed)
+        self.viewer.layers.events.removed.connect(self._on_selection_changed)
+        self.viewer.dims.events.current_step.connect(self._on_step_changed)
+
+    def _current_step(self):
+        try:
+            return int(self.viewer.dims.current_step[0])
+        except (IndexError, TypeError, ValueError):
+            return 0
+
+    def _active_mz(self):
+        """m/z of the active layer (None if it is not an ion image)"""
+        active = self.viewer.layers.selection.active
+        if active is None:
+            return None
+        return layer_mz(getattr(active, "metadata", None), self._current_step())
+
+    def _selected_mzs(self):
+        """m/z of all selected ion-image layers, active layer first"""
+        step = self._current_step()
+        selection = self.viewer.layers.selection
+        active = selection.active
+        layers = list(selection)
+        ordered = ([active] if active is not None and active in layers else [])
+        ordered += [layer for layer in layers if layer is not active]
+        mzs = []
+        for layer in ordered:
+            mz = layer_mz(getattr(layer, "metadata", None), step)
+            if mz is not None and mz not in mzs:
+                mzs.append(mz)
+        return mzs
+
+    def _has_spectrum(self):
+        return (
+            getattr(self, "current_spectrum", None) is not None
+            and hasattr(self, "ms_object")
+            and self.ms_object is not None
         )
+
+    def _draw_markers(self):
+        """Solid red line at the m/z of each selected ion image"""
+        for line in self._marker_lines:
+            try:
+                line.remove()
+            except (ValueError, NotImplementedError):
+                pass
+        self._marker_lines = [
+            self.axes.axvline(mz, color="red", linewidth=2, alpha=0.9)
+            for mz in self._marker_mzs
+        ]
         self.canvas.draw_idle()
+
+    def sync_markers(self):
+        self._marker_mzs = self._selected_mzs() if self._has_spectrum() else []
+        self._draw_markers()
+
+    def zoom_to(self, mz):
+        """Show a SYNC_WINDOW wide m/z window centred on mz"""
+        spectrum = np.asarray(self.current_spectrum)
+        bounds = (float(spectrum[0].min()), float(spectrum[0].max()))
+        low, high = zoom_window(mz, SYNC_WINDOW, bounds)
+        self.axes.set_xlim(low, high)
+        mask = (spectrum[0] >= low) & (spectrum[0] <= high)
+        if np.any(mask):
+            self.axes.set_ylim(*y_limits(spectrum[1][mask]))
+        self.canvas.draw_idle()
+
+    def _on_active_layer(self, event=None):
+        """Clicking an ion image layer: zoom to its m/z and mark it"""
+        try:
+            self.sync_markers()
+            mz = self._active_mz()
+            if mz is not None and self._has_spectrum() and not self._suppress_zoom:
+                self.zoom_to(mz)
+        except Exception as error:  # never break the napari event loop
+            print(f"spectrum sync failed: {error}")
+
+    def _on_selection_changed(self, event=None):
+        try:
+            self.sync_markers()
+        except Exception as error:
+            print(f"spectrum sync failed: {error}")
+
+    def _on_step_changed(self, event=None):
+        """Slider of a targeted-ion stack moved: follow with the marker"""
+        try:
+            self.sync_markers()
+            mz = self._active_mz()
+            if mz is not None and self._has_spectrum():
+                low, high = self.axes.get_xlim()
+                if not low <= mz <= high:
+                    self.zoom_to(mz)
+        except Exception as error:
+            print(f"spectrum sync failed: {error}")
 
     def display_target_mz(self):
         """Show the ion image for the typed target m/z and tolerance."""
@@ -503,7 +610,6 @@ class SelectionWindow(QWidget):
         if self.combobox_target_unit.currentText() == "ppm":
             tol = ppm_to_da(mz, tol)
         self.display_image(mz, tol)
-        self.mark_mz(mz)
 
     def plot_spectrum(self, spectrum=None, title=None):
         if title is None:
@@ -516,7 +622,7 @@ class SelectionWindow(QWidget):
         style = self.combobox_plot_style.currentText()
         if style == "Auto":
             style = "Stems" if self.ms_object.check_centroid() else "Line"
-        self._mz_marker = None
+        self._marker_lines = []  # removed together with the cleared axes
         if style == "Stems":
             self.axes.stem(*spectrum, markerfmt=" ", basefmt=" ")
         else:
@@ -524,6 +630,7 @@ class SelectionWindow(QWidget):
         self.axes.set_ylim(*y_limits(spectrum[1]))
         self.axes.ticklabel_format(useOffset=False)
         self.axes.set_title(title)
+        self._draw_markers()
         self.canvas.draw()
 
     def reset_plot(self):
@@ -539,6 +646,17 @@ class SelectionWindow(QWidget):
         data_low = (high - low - interval) / 2 + low
         data_high = data_low + interval
         return data_low, data_high
+
+    def update_database_label(self):
+        """Shows the names of the selected databases next to the button"""
+        names = ", ".join(self.selected_databases)
+        if not names:
+            self.label_selected_db.setText("none selected")
+            self.label_selected_db.setToolTip("")
+            return
+        short = names if len(names) <= 36 else names[:35] + "\u2026"
+        self.label_selected_db.setText(short)
+        self.label_selected_db.setToolTip(names)
 
     def open_targeted_window(self):
         """
@@ -588,7 +706,10 @@ class SelectionWindow(QWidget):
                 self.viewer.layers.remove("main view")
             except ValueError:
                 pass
-            layer = self.viewer.add_image(image, name="main view", colormap="inferno")
+            layer = self.viewer.add_image(
+                image, name="main view", colormap="inferno",
+                metadata={"mz": float(mz), "tol": float(tolerance)},
+            )
         else:
             layername = (
                 "m/z "
@@ -596,13 +717,18 @@ class SelectionWindow(QWidget):
                 + " - "
                 + str(round(mz + tolerance, 3))
             )
-            layer = self.viewer.add_image(image, name=layername, colormap="inferno")
+            layer = self.viewer.add_image(
+                image, name=layername, colormap="inferno",
+                metadata={"mz": float(mz), "tol": float(tolerance)},
+            )
         
         def on_colormap_change(event):
             self.add_colorbar(event.source)
         layer.events.colormap.connect(on_colormap_change)
 
         self.add_colorbar(layer)
+        # the colorbar layer takes the selection; give it back to the image
+        self.viewer.layers.selection.select_only(layer)
 
     def add_colorbar(self, layer):
         """
@@ -856,17 +982,22 @@ class SelectionWindow(QWidget):
         low, high = self.get_plot_limits()
         tolerance = (high - low) / 2
         mz = (high + low) / 2
-        self.display_image(mz, tolerance)
+        self._suppress_zoom = True  # keep the current spectrum view
+        try:
+            self.display_image(mz, tolerance)
+        finally:
+            self._suppress_zoom = False
 
     def select_roi(self):
         self.btn_roi_mean.show()
         self.btn_select_roi.hide()
         if not "ROI" in self.viewer.layers:
-            empty_layer = np.zeros_like(
-                self.viewer.layers[self.viewer.layers.index("main view")].data,
-                dtype=int,
-            )
-            self.viewer.add_labels(empty_layer, name="ROI")
+            # same size as the displayed (upscaled) ion images, whatever the
+            # display mode; calculate_roi_mean_spectrum divides by SCALE_FACTOR
+            coords = self.ms_object.coordinates
+            ny = int(max(c[1] for c in coords)) * self.SCALE_FACTOR
+            nx = int(max(c[0] for c in coords)) * self.SCALE_FACTOR
+            self.viewer.add_labels(np.zeros((ny, nx), dtype=int), name="ROI")
         roi_layer = self.viewer.layers[self.viewer.layers.index("ROI")]
         napari.viewer.current_viewer().layers.select_all()
         napari.viewer.current_viewer().layers.selection.select_only(roi_layer)
@@ -1045,6 +1176,8 @@ class SelectionWindow(QWidget):
             self.combobox_adduct.addItems(["exact mass"])
         
     def reset(self):
+        self.selected_databases = []
+        self.update_database_label()
         self.ms_object = None
         self.current_spectrum = None
         for ax in self.canvas.figure.axes:

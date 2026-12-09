@@ -72,3 +72,22 @@ def test_y_limits_keep_negative_values_and_handle_empty():
     assert low == -3.0 and high == pytest.approx(5.25)
     assert y_limits([]) == (0.0, 1.0)
     assert y_limits([0.0, 0.0]) == (0.0, 1.0)
+
+
+def test_layer_mz_single_stack_and_missing():
+    from msi_explorer._plot_utils import layer_mz
+
+    assert layer_mz({"mz": 140.0673}) == 140.0673
+    assert layer_mz({"mz_list": [100.0, 200.0, 300.0]}, step=1) == 200.0
+    assert layer_mz({"mz_list": [100.0]}, step=5) is None
+    assert layer_mz({}) is None and layer_mz(None) is None
+    assert layer_mz({"other": 1}) is None
+
+
+def test_zoom_window_centred_clamped_and_wide():
+    from msi_explorer._plot_utils import zoom_window
+
+    assert zoom_window(150.0, 5.0, (100.0, 200.0)) == (147.5, 152.5)
+    assert zoom_window(101.0, 5.0, (100.0, 200.0)) == (100.0, 105.0)
+    assert zoom_window(199.0, 5.0, (100.0, 200.0)) == (195.0, 200.0)
+    assert zoom_window(150.0, 5.0, (149.0, 151.0)) == (149.0, 151.0)

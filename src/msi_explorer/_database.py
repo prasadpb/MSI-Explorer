@@ -186,6 +186,10 @@ class DatabaseWindow(QWidget):
             self.parent.metabolites = metabolites_sorted
             self.parent.modified_metabolites = self.parent.metabolites
             self.parent.update_mzs()
+            self.parent.selected_databases = [
+                c.text() for c in self.checkboxes if c.isChecked()
+            ]
+            self.parent.update_database_label()
         except Exception as error:  # keep the plug-in usable
             QMessageBox.warning(
                 self, "Database could not be loaded", f"{type(error).__name__}: {error}"

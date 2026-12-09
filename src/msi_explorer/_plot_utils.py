@@ -79,3 +79,38 @@ def y_limits(intensities, pad=0.05):
     if high <= 0.0:
         return low, 1.0
     return low, high * (1.0 + pad)
+
+
+SYNC_WINDOW = 5.0  # Da shown in the spectrum when an ion image layer is chosen
+
+
+def layer_mz(metadata, step=0):
+    """
+    m/z represented by a napari image layer, from its metadata.
+
+    A layer made for one ion has metadata {"mz": value}; a stack of ions has
+    {"mz_list": [...]} and `step` selects the current slice. Returns None
+    for layers that are not ion images (ROI, colorbar, ...).
+    """
+    if not metadata:
+        return None
+    mz = metadata.get("mz")
+    if mz is not None:
+        return float(mz)
+    values = metadata.get("mz_list")
+    if values is not None and 0 <= step < len(values):
+        return float(values[step])
+    return None
+
+
+def zoom_window(mz, width, bounds):
+    """(low, high) of `width` centred on mz, shifted to stay inside bounds."""
+    b_low, b_high = bounds
+    if width >= b_high - b_low:
+        return b_low, b_high
+    low, high = mz - width / 2, mz + width / 2
+    if low < b_low:
+        low, high = b_low, b_low + width
+    if high > b_high:
+        low, high = b_high - width, b_high
+    return low, high

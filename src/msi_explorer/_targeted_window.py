@@ -184,6 +184,7 @@ class TargetedWindow(QWidget):
                 viewer.add_image(
                     image, name=self._label(i), colormap="inferno",
                     scale=scale, visible=(i == 0),
+                    metadata={"mz": self.rows[i]["m/z"]},
                 )
             return
         for old in [l for l in viewer.layers if l.name == "Targeted ions"]:
@@ -191,6 +192,7 @@ class TargetedWindow(QWidget):
         layer = viewer.add_image(
             stack, name="Targeted ions", colormap="inferno",
             scale=(1,) + scale,
+            metadata={"mz_list": [r["m/z"] for r in self.rows]},
         )
 
         def show_label(event=None):

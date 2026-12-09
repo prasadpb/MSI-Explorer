@@ -26,6 +26,7 @@ import napari
 from PIL import ImageFont, ImageDraw, Image
 
 from ._database import DatabaseWindow
+from ._targeted_window import TargetedWindow
 from ._plot_utils import ppm_to_da, y_limits, zoom_limits
 from ._true_mean_spec import get_true_mean_spec
 from ._writer import save_dialog
@@ -151,6 +152,13 @@ class SelectionWindow(QWidget):
         self.btn_export_spectrum_plot.setMaximumWidth(180)
         btn_select_database = QPushButton("Select")
         btn_select_database.setMaximumWidth(80)
+        btn_targeted = QPushButton("Extract targeted images")
+        btn_targeted.setMaximumWidth(200)
+        btn_targeted.setToolTip(
+            "Ion images for all ions of the selected database(s) "
+            "(top N by intensity), as a stack or layers"
+        )
+        btn_targeted.clicked.connect(self.open_targeted_window)
         self.btn_select_roi = QPushButton("Select ROI for mean spectrum")
         self.btn_select_roi.setMaximumWidth(225)
         self.btn_roi_mean = QPushButton("Calculate mean spectrum for ROI")
@@ -312,6 +320,7 @@ class SelectionWindow(QWidget):
         database_frame.setLayout(QHBoxLayout())
         database_frame.layout().addWidget(label_select_database)
         database_frame.layout().addWidget(btn_select_database)
+        database_frame.layout().addWidget(btn_targeted)
 
         self.layout().addWidget(database_frame)
         self.layout().addWidget(line_3)
@@ -366,8 +375,8 @@ class SelectionWindow(QWidget):
             """
             position = viewer.cursor.position
             # Add +1 due to data coordinates starting at (1,1)
-            x = int(round(position[1]) / self.SCALE_FACTOR) + 1
-            y = int(round(position[0]) / self.SCALE_FACTOR) + 1
+            x = int(round(position[-1]) / self.SCALE_FACTOR) + 1
+            y = int(round(position[-2]) / self.SCALE_FACTOR) + 1
             print(f"position: {position}, x: {x}, y: {y}")
             index = self.ms_object.get_index(y, x)
             if index == -1:
@@ -392,8 +401,8 @@ class SelectionWindow(QWidget):
         if event.text() == "s":
             position = self.viewer.cursor.position
             # Add +1 due to data coordinates starting at (1,1)
-            x = int(round(position[1]) / self.SCALE_FACTOR) + 1
-            y = int(round(position[0]) / self.SCALE_FACTOR) + 1
+            x = int(round(position[-1]) / self.SCALE_FACTOR) + 1
+            y = int(round(position[-2]) / self.SCALE_FACTOR) + 1
             print(f"x: {x}, y: {y}")
             index = self.ms_object.get_index(y, x)
             if index == -1:
@@ -530,6 +539,16 @@ class SelectionWindow(QWidget):
         data_low = (high - low - interval) / 2 + low
         data_high = data_low + interval
         return data_low, data_high
+
+    def open_targeted_window(self):
+        """
+        Opens a [TargetedWindow] for the currently selected database ions
+        """
+        if not hasattr(self, "ms_object") or not self.modified_metabolites:
+            print("Load data and select a database first")
+            return
+        self.targeted_window = TargetedWindow(self)
+        self.targeted_window.show()
 
     def select_database(self):
         """

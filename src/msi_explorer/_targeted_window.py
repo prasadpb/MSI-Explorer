@@ -1,0 +1,232 @@
+"""Window for extracting ion images of all (top N) database targets."""
+import csv
+import math
+
+import numpy as np
+from napari.qt.threading import thread_worker
+from qtpy.QtGui import QDoubleValidator
+from qtpy.QtWidgets import (
+    QComboBox,
+    QFileDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ._targeted import batch_ion_images, rank_targets, table_rows
+
+CHUNK = 50  # pixels processed between progress updates
+
+
+@thread_worker
+def _extract(spectra, coordinates, targets_mz, tol, unit, shape):
+    """Generator worker: yields progress (0-1), returns the image stack."""
+    images = np.zeros((len(targets_mz),) + tuple(shape))
+    n = len(spectra)
+    for start in range(0, n, CHUNK):
+        stop = min(start + CHUNK, n)
+        images += batch_ion_images(
+            spectra[start:stop], coordinates[start:stop],
+            targets_mz, tol, unit, shape=shape,
+        )
+        yield stop / n
+    return images
+
+
+class TargetedWindow(QWidget):
+    """
+    Extract ion images for the currently selected database ions (with the
+    selected adduct) and show them in napari as one stack or as layers.
+
+    Parameters
+    ----------
+    selection : SelectionWindow
+        owner; provides ms_object, modified_metabolites and the viewer
+    """
+
+    def __init__(self, selection):
+        super().__init__()
+        self.selection = selection
+        self.setWindowTitle("Targeted ion images")
+        self.rows = []
+        self.images = None
+        self.setLayout(QVBoxLayout())
+
+        n_targets = len(selection.modified_metabolites)
+        self.layout().addWidget(
+            QLabel(f"{n_targets} database ions with adduct "
+                   f"'{selection.combobox_adduct.currentText()}'")
+        )
+
+        form = QFormLayout()
+        self.tol = QLineEdit("0.1")
+        self.tol.setValidator(QDoubleValidator(0.0, 1e6, 6))
+        self.unit = QComboBox()
+        self.unit.addItems(["Da", "ppm"])
+        tol_row = QHBoxLayout()
+        tol_row.addWidget(self.tol)
+        tol_row.addWidget(self.unit)
+        self.top_n = QSpinBox()
+        self.top_n.setRange(1, 1000)
+        self.top_n.setValue(min(100, max(n_targets, 1)))
+        self.top_n.setToolTip(
+            "Only the best N ions are displayed (memory and speed)."
+        )
+        self.rank_by = QComboBox()
+        self.rank_by.addItems(["total intensity", "pixel coverage"])
+        self.output = QComboBox()
+        self.output.addItems(["One stack with slider", "One layer per ion"])
+        form.addRow("Tolerance (±)", tol_row)
+        form.addRow("Show top N ions", self.top_n)
+        form.addRow("Rank by", self.rank_by)
+        form.addRow("Display as", self.output)
+        self.layout().addLayout(form)
+
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 100)
+        self.layout().addWidget(self.progress)
+        self.status = QLabel("")
+        self.layout().addWidget(self.status)
+
+        buttons = QHBoxLayout()
+        self.btn_run = QPushButton("Extract")
+        self.btn_csv = QPushButton("Save table (CSV)")
+        self.btn_images = QPushButton("Save images")
+        self.btn_csv.setEnabled(False)
+        self.btn_images.setEnabled(False)
+        self.btn_run.clicked.connect(self.run)
+        self.btn_csv.clicked.connect(self.save_table)
+        self.btn_images.clicked.connect(self.save_images)
+        for b in (self.btn_run, self.btn_csv, self.btn_images):
+            buttons.addWidget(b)
+        self.layout().addLayout(buttons)
+
+    # ------------------------------------------------------------------
+    def run(self):
+        sel = self.selection
+        if not sel.modified_metabolites:
+            self.status.setText("No database ions: select a database first.")
+            return
+        try:
+            tol = float(self.tol.text().replace(",", "."))
+        except ValueError:
+            self.status.setText("Enter a valid tolerance.")
+            return
+        self.targets = list(sel.modified_metabolites)  # m/z keys as text
+        ms = sel.ms_object
+        self.n_pixels = ms.num_spectra
+        self.shape = (
+            int(max(c[1] for c in ms.coordinates)),
+            int(max(c[0] for c in ms.coordinates)),
+        )
+        self.btn_run.setEnabled(False)
+        self.progress.setValue(0)
+        self.status.setText("Extracting...")
+        worker = _extract(
+            ms.get_all_spectra(), ms.coordinates,
+            [float(t) for t in self.targets],
+            tol, self.unit.currentText(), self.shape,
+        )
+        worker.yielded.connect(lambda f: self.progress.setValue(int(f * 100)))
+        worker.returned.connect(self._done)
+        worker.errored.connect(self._failed)
+        worker.start()
+
+    def _failed(self, error):
+        self.btn_run.setEnabled(True)
+        self.status.setText(f"Failed: {error}")
+
+    def _done(self, images):
+        self.btn_run.setEnabled(True)
+        self.progress.setValue(100)
+        sel = self.selection
+        by = "coverage" if self.rank_by.currentText() == "pixel coverage" \
+            else "total"
+        keep, dropped, total, coverage = rank_targets(
+            images, by=by, top_n=self.top_n.value()
+        )
+        self.images = images
+        self.keep = keep
+        self.rows = table_rows(
+            keep, self.targets, sel.modified_metabolites,
+            sel.combobox_adduct.currentText(), total, coverage, self.n_pixels,
+        )
+        msg = f"{len(keep)} ion images shown"
+        if dropped:
+            msg += f" ({dropped} lower-ranked ions not shown)"
+        self.status.setText(msg)
+        self.btn_csv.setEnabled(bool(self.rows))
+        self.btn_images.setEnabled(bool(self.rows))
+        if len(keep):
+            self._show(images[keep])
+
+    # ------------------------------------------------------------------
+    def _label(self, i):
+        r = self.rows[i]
+        name = f" {r['name']}" if r["name"] else ""
+        return f"#{r['rank']} m/z {r['m/z']:.4f}{name}"
+
+    def _show(self, stack):
+        sel = self.selection
+        viewer = sel.viewer
+        factor = max(int(math.sqrt(5000000 / stack[0].size)), 1)
+        sel.SCALE_FACTOR = factor  # keeps cursor -> spectrum mapping valid
+        scale = (factor, factor)
+        if self.output.currentText() == "One layer per ion":
+            for i, image in enumerate(stack):
+                viewer.add_image(
+                    image, name=self._label(i), colormap="inferno",
+                    scale=scale, visible=(i == 0),
+                )
+            return
+        for old in [l for l in viewer.layers if l.name == "Targeted ions"]:
+            viewer.layers.remove(old)
+        layer = viewer.add_image(
+            stack, name="Targeted ions", colormap="inferno",
+            scale=(1,) + scale,
+        )
+
+        def show_label(event=None):
+            i = int(viewer.dims.current_step[0])
+            if 0 <= i < len(self.rows):
+                viewer.text_overlay.text = self._label(i)
+                viewer.text_overlay.visible = True
+
+        viewer.dims.events.current_step.connect(show_label)
+        layer.events.visible.connect(
+            lambda e: setattr(viewer.text_overlay, "visible", layer.visible)
+        )
+        show_label()
+
+    # ------------------------------------------------------------------
+    def save_table(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save table", "targeted_ions.csv", "CSV (*.csv)"
+        )
+        if not path:
+            return
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=list(self.rows[0]))
+            writer.writeheader()
+            writer.writerows(self.rows)
+
+    def save_images(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save images", "targeted_ions.npz", "NumPy archive (*.npz)"
+        )
+        if not path:
+            return
+        np.savez_compressed(
+            path,
+            images=self.images[self.keep],
+            mz=np.array([r["m/z"] for r in self.rows]),
+            names=np.array([r["name"] for r in self.rows]),
+        )
+        QMessageBox.information(self, "Saved", f"Saved {len(self.rows)} images")

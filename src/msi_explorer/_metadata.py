@@ -7,6 +7,7 @@ from qtpy.QtWidgets import (
     QTableWidget,
 )
 from ._writer import write_metadata, save_dialog
+from ._summary import dataset_summary
 
 
 class MetadataWindow(QWidget):
@@ -65,7 +66,9 @@ class MetadataWindow(QWidget):
         self.row_index = 1
 
         if not hasattr(parent, "metadata"):
-            metadata = ms_object.get_metadata()
+            # summary read from the spectra and the imzML, then the details
+            metadata = dict(dataset_summary(ms_object))
+            metadata.update(ms_object.get_metadata())
         else:
             metadata = parent.metadata
 

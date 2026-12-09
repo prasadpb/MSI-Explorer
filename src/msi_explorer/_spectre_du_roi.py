@@ -1,9 +1,10 @@
 import time
 
-import vaex
 from napari.qt.threading import thread_worker
 from qtpy.QtWidgets import QApplication
 from qtpy.QtCore import Qt
+
+from ._mean_spectrum import mean_spectrum
 
 # Copyright © Peter Lampen, ISAS Dortmund, 2023
 # (04.07.2023)
@@ -43,25 +44,14 @@ def spectre_du_roi(maldi_ms, roi):
         raise ValueError("The ROI is empty")
 
     spectra = maldi_ms.get_all_spectra()
-
-    spectra_df = [
-        vaex.from_arrays(mz=spectra[i][0], intens=spectra[i][1]) for i in index
-    ]  # convert all spectra to a DataFrame
-    df = vaex.concat(spectra_df)  # build one big DataFrame
-
-    df["mz"] = df.mz.round(4)  # round m/z to 4 decimal places
-    # add up the intensities for equal m/z values
-    df = df.groupby(df.mz, agg="sum", sort=True)
-
-    mz = df.mz.values.to_numpy()  # convert the DataFrame to NumPy 1D arrays
-    intens = df.intens_sum.values
-    result = [mz, intens]
+    mz, mean, n_used = mean_spectrum(spectra, index)
+    result = [mz, mean]
 
     stop_time = time.time()
     print(f"run time: {round(stop_time - start_time, 2)} seconds")
-    print(f"count = {df.count()}")
-    print(f"m/z = {df.min(df.mz)} - {df.max(df.mz)}")
-    print(f"intensity = {df.min(df.intens_sum)} - {df.max(df.intens_sum):.3g}")
+    print(f"mean over {n_used} pixels, {len(mz)} m/z values")
+    print(f"m/z = {mz.min()} - {mz.max()}")
+    print(f"intensity = {mean.min()} - {mean.max():.3g}")
 
     QApplication.restoreOverrideCursor()
     return result

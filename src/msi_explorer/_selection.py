@@ -159,7 +159,8 @@ class SelectionWindow(QWidget):
         self.btn_true_mean_spectrum.setMaximumWidth(200)
 
         self.btn_true_mean_spectrum.setToolTip(
-            "WARNING: This will most likely take a while the first time you run it!"
+            "Mean spectrum over all pixels (sum of intensities / number of "
+            "pixels). WARNING: This may take a while the first time you run it!"
         )
 
         self.btn_reset_view.clicked.connect(self.reset_plot)
@@ -867,6 +868,13 @@ class SelectionWindow(QWidget):
                 int(round(index_lists[1][i] / self.SCALE_FACTOR)) + 1
             ])
 
+        self._roi_n = len(
+            {
+                self.ms_object.get_index(y, x)
+                for y, x in indices
+                if self.ms_object.get_index(y, x) >= 0
+            }
+        )
         worker = spectre_du_roi(self.ms_object, indices)
         worker.returned.connect(self.display_roi_mean_spectrum)
         worker.start()
@@ -877,6 +885,7 @@ class SelectionWindow(QWidget):
         normalized = f"Normalized ({self.ms_object.norm_type})"
         title = (
             f"{normalized if self.ms_object.is_norm else 'Original'} ROI mean"
+            f" ({getattr(self, '_roi_n', '?')} pixels)"
         )
         self.plot_spectrum(spectrum, title)
 
@@ -893,7 +902,10 @@ class SelectionWindow(QWidget):
             print("using existing spectrum")
             spectrum = self.mean_spectra[self.ms_object.norm_type]
             normalized = f"Normalized ({self.ms_object.norm_type})"
-            title = f"{normalized if self.ms_object.is_norm else 'Original'} true mean"
+            title = (
+                f"{normalized if self.ms_object.is_norm else 'Original'} "
+                f"true mean ({self.ms_object.num_spectra} pixels)"
+            )
             self.plot_spectrum(spectrum, title)
             self.current_spectrum = spectrum
 
@@ -911,7 +923,8 @@ class SelectionWindow(QWidget):
         self.current_spectrum = spectrum
         normalized = f"Normalized ({self.ms_object.norm_type})"
         title = (
-            f"{normalized if self.ms_object.is_norm else 'Original'} true mean"
+            f"{normalized if self.ms_object.is_norm else 'Original'} "
+            f"true mean ({self.ms_object.num_spectra} pixels)"
         )
         self.plot_spectrum(spectrum, title)
 

@@ -26,7 +26,7 @@ import napari
 from PIL import ImageFont, ImageDraw, Image
 
 from ._database import DatabaseWindow
-from ._plot_utils import ppm_to_da, visible_ymax, zoom_limits
+from ._plot_utils import ppm_to_da, y_limits, zoom_limits
 from ._true_mean_spec import get_true_mean_spec
 from ._writer import save_dialog
 from ._spectre_du_roi import spectre_du_roi
@@ -452,9 +452,9 @@ class SelectionWindow(QWidget):
             (float(mz.min()), float(mz.max())),
         )
         self.axes.set_xlim(xlim)
-        ymax = visible_ymax(mz, intensities, xlim)
-        if ymax > 0:
-            self.axes.set_ylim(0, ymax * 1.05)
+        mask = (mz >= xlim[0]) & (mz <= xlim[1])
+        if np.any(mask):
+            self.axes.set_ylim(*y_limits(intensities[mask]))
         self.canvas.draw_idle()
 
     def on_plot_click(self, event):
@@ -512,6 +512,7 @@ class SelectionWindow(QWidget):
             self.axes.stem(*spectrum, markerfmt=" ", basefmt=" ")
         else:
             self.axes.plot(*spectrum, linewidth=0.8)
+        self.axes.set_ylim(*y_limits(spectrum[1]))
         self.axes.ticklabel_format(useOffset=False)
         self.axes.set_title(title)
         self.canvas.draw()

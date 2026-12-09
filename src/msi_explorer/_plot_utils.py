@@ -63,3 +63,19 @@ def spectrum_type_from_metadata(metadata):
     if profile and not centroid:
         return "profile"
     return None
+
+
+def y_limits(intensities, pad=0.05):
+    """
+    y-axis limits for a spectrum: start at 0 (or at the minimum if the data
+    has negative values) and leave `pad` headroom above the maximum.
+    Falls back to (0, 1) for empty or all-zero data.
+    """
+    values = np.asarray(intensities, dtype=float)
+    if values.size == 0:
+        return 0.0, 1.0
+    low = min(0.0, float(np.min(values)))
+    high = float(np.max(values))
+    if high <= 0.0:
+        return low, 1.0
+    return low, high * (1.0 + pad)

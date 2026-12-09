@@ -57,3 +57,18 @@ def test_example_file_declares_profile():
     ms = napari_get_reader(f)(f)
     assert ms.declared_type == "profile"
     assert ms.check_centroid() is False
+
+
+def test_y_limits_start_at_zero_with_headroom():
+    from msi_explorer._plot_utils import y_limits
+
+    assert y_limits([0.0, 10.0, 4.0]) == (0.0, pytest.approx(10.5))
+
+
+def test_y_limits_keep_negative_values_and_handle_empty():
+    from msi_explorer._plot_utils import y_limits
+
+    low, high = y_limits([-3.0, 5.0])
+    assert low == -3.0 and high == pytest.approx(5.25)
+    assert y_limits([]) == (0.0, 1.0)
+    assert y_limits([0.0, 0.0]) == (0.0, 1.0)

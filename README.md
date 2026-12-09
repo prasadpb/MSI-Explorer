@@ -31,6 +31,12 @@ Update to the latest code (no reinstall, the plug-in is installed in editable mo
 
 Headless tests (no display needed): `pytest src/msi_explorer/_tests/test_maldi_ms_data.py`
 
+## Analysis tools (v2 branch)
+
+- **Extract targeted images**: ion images for all ions of the selected database(s).
+- **Segmentation**: PCA + k-means, spatially-aware Ward, NMF (descriptive; k is your choice).
+- **Spatial patterns**: rule-based pattern classes (hot-spot, gradient, peripheral, central, segment-specific, diffuse, noise-like) with editable thresholds, data-driven ion groups, and co-localization (Pearson/Spearman, no p-values, trend-corrected r reported). Classes are descriptive, not biological conclusions. Results go to per-class napari layers and a sortable table (CSV/npz export).
+
 ## Installation
 
 Install napari by using this command.

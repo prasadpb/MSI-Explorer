@@ -230,6 +230,7 @@ class SegmentationWindow(QWidget):
     def _done(self, result):
         self._finish()
         self.result = result
+        self.selection.last_segmentation = result
         meta = result.metadata
         sizes = ", ".join(f"{s}: {n}" for s, n in
                           sorted(meta["segment_sizes"].items()))

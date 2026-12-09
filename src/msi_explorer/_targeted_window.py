@@ -208,6 +208,7 @@ class TargetedWindow(QWidget):
         if extra:
             msg += " (" + "; ".join(extra) + ")"
         self.status.setText(msg)
+        sel.last_targeted = {"images": images[keep], "rows": self.rows}
         self.btn_csv.setEnabled(bool(self.rows))
         self.btn_images.setEnabled(bool(self.rows))
         if len(keep):

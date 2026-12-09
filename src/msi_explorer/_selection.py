@@ -26,6 +26,7 @@ import napari
 from PIL import ImageFont, ImageDraw, Image
 
 from ._database import DatabaseWindow
+from ._patterns_window import PatternsWindow
 from ._segmentation_window import SegmentationWindow
 from ._targeted_window import TargetedWindow
 from ._plot_utils import (
@@ -175,6 +176,13 @@ class SelectionWindow(QWidget):
             "hierarchical (Ward) or NMF"
         )
         btn_segmentation.clicked.connect(self.open_segmentation_window)
+        btn_patterns = QPushButton("Spatial patterns")
+        btn_patterns.setMaximumWidth(130)
+        btn_patterns.setToolTip(
+            "Classify ion images by spatial pattern (hot-spot, gradient, "
+            "peripheral, ...) and group co-localizing ions"
+        )
+        btn_patterns.clicked.connect(self.open_patterns_window)
         self.label_selected_db = QLabel("none selected")
         self.label_selected_db.setMaximumWidth(260)
         self.selected_databases = []
@@ -342,6 +350,7 @@ class SelectionWindow(QWidget):
         database_frame.layout().addWidget(self.label_selected_db)
         database_frame.layout().addWidget(btn_targeted)
         database_frame.layout().addWidget(btn_segmentation)
+        database_frame.layout().addWidget(btn_patterns)
 
         self.layout().addWidget(database_frame)
         self.layout().addWidget(line_3)
@@ -739,6 +748,16 @@ class SelectionWindow(QWidget):
             return
         self.segmentation_window = SegmentationWindow(self)
         self.segmentation_window.show()
+
+    def open_patterns_window(self):
+        """
+        Opens a [PatternsWindow] for targeted images / selected layers
+        """
+        if not hasattr(self, "ms_object"):
+            print("Load data first")
+            return
+        self.patterns_window = PatternsWindow(self)
+        self.patterns_window.show()
 
     def select_database(self):
         """

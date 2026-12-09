@@ -7,7 +7,7 @@ where conda >nul 2>nul
 if %errorlevel%==0 (
     call conda activate msi-explorer
 ) else (
-    for %%P in ("%USERPROFILE%\anaconda3" "%USERPROFILE%\miniconda3" "%ProgramData%\anaconda3" "%ProgramData%\miniconda3") do (
+    for %%P in ("%LOCALAPPDATA%\anaconda3" "%LOCALAPPDATA%\miniconda3" "%USERPROFILE%\anaconda3" "%USERPROFILE%\miniconda3" "%ProgramData%\anaconda3" "%ProgramData%\miniconda3") do (
         if exist "%%~P\Scripts\activate.bat" (
             call "%%~P\Scripts\activate.bat" "%%~P"
             call conda activate msi-explorer

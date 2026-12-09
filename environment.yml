@@ -1,0 +1,13 @@
+# One-time setup (run from the repository root, in an Anaconda Prompt):
+#   conda env create -f environment.yml
+# The plug-in is installed in editable mode (-e .), so after `git pull`
+# or switching branches no reinstall is needed.
+name: msi-explorer
+channels:
+  - conda-forge
+dependencies:
+  - python=3.9
+  - pip
+  - pip:
+      - "napari[all]"
+      - -e .

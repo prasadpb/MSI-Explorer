@@ -13,6 +13,24 @@ The MSI-Explorer napari plugin is a powerful tool designed for targeted biochemi
 
 [MSI-Explorer] 
  
+## Quick start (conda, Windows/macOS/Linux)
+
+One-time setup, from the repository folder in an Anaconda Prompt:
+
+    conda env create -f environment.yml
+
+Launch (opens napari with MSI-Explorer already docked):
+
+- Windows: double-click `launch_msi_explorer.bat` (right-click, Send to, Desktop for a shortcut)
+- macOS/Linux: `./launch_msi_explorer.sh`
+- or manually: `conda activate msi-explorer` then `python launch.py`
+
+Update to the latest code (no reinstall, the plug-in is installed in editable mode):
+
+    git pull
+
+Headless tests (no display needed): `pytest src/msi_explorer/_tests/test_maldi_ms_data.py`
+
 ## Installation
 
 Install napari by using this command.
@@ -150,7 +168,7 @@ If you encounter any problems, please [file an issue] along with a detailed desc
 [Mozilla Public License 2.0]: https://www.mozilla.org/media/MPL/2.0/index.txt
 [cookiecutter-napari-plugin]: https://github.com/napari/cookiecutter-napari-plugin
 
-[file an issue]: https://github.com/MMV-Lab/MSI-Explorerissues
+[file an issue]: https://github.com/MMV-Lab/MSI-Explorer/issues
 
 [napari]: https://github.com/napari/napari
 [tox]: https://tox.readthedocs.io/en/latest/

@@ -3,6 +3,7 @@
 ## 2.0.0a1 (unreleased)
 
 ### Added / fixed (unreleased)
+- Several datasets in one session: short tags (`@TAG`) in layer names, dataset selector, Datasets and Compare windows, per-dataset state (see `docs/multi_dataset.md`).
 - Chat agent: `top_peaks` tool (most intense mean-spectrum peaks with coverage); local / OpenAI-compatible provider (Ollama, LM Studio, vLLM, gateways), no key needed locally; privacy banner shows whether the server is local.
 - Fixed: targeted ion-image extraction failed with "int() argument must be ... not 'slice'" (PeakStore did not support slices). Regression test added.
 - `tools/audit_dataset.py`: automated audit of all headless features on your own imzML files (see `docs/audit.md`).

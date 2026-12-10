@@ -29,6 +29,7 @@ from qtpy.QtWidgets import (
 )
 
 from . import _patterns as pt
+from ._datasets import layer_dataset, layer_name
 
 COLUMNS = [
     ("Ion", "name"), ("m/z", "mz"), ("Pattern", "pattern"),
@@ -213,6 +214,8 @@ class PatternsWindow(QWidget):
         if self.use_layers.isChecked():
             factor = max(int(getattr(sel, "SCALE_FACTOR", 1) or 1), 1)
             for layer in sel.viewer.layers.selection:
+                if not sel._in_active_dataset(layer):
+                    continue
                 data = getattr(layer, "data", None)
                 if getattr(layer, "ndim", 0) != 2 or data is None:
                     continue
@@ -318,7 +321,12 @@ class PatternsWindow(QWidget):
         factor = getattr(sel, "SCALE_FACTOR", None) or max(
             int(math.sqrt(5000000 / (self.shape[0] * self.shape[1]))), 1)
         sel.SCALE_FACTOR = factor
-        for old in [l for l in viewer.layers if l.name.startswith("Pattern: ")]:
+        tag = sel.dataset_tag
+        extra = ({"dataset": tag, "dataset_name": sel.active_dataset.name}
+                 if tag else {})
+        for old in [l for l in viewer.layers
+                    if l.name.startswith("Pattern: ")
+                    and layer_dataset(l) in (None, tag)]:
             viewer.layers.remove(old)
         images = self._images_for_composite()
         for cls in pt.PATTERNS:
@@ -333,11 +341,13 @@ class PatternsWindow(QWidget):
                 if top > 0:
                     comp = np.maximum(comp, img / top)
             viewer.add_image(
-                comp, name=f"Pattern: {cls} (n={len(members)})",
+                comp, name=layer_name(f"Pattern: {cls} (n={len(members)})",
+                                      tag),
                 colormap="magma", scale=(factor, factor),
                 translate=((factor - 1) / 2.0,) * 2, visible=False,
                 metadata={"pattern": cls, "ions": [self.result.names[i]
-                                                   for i in members]},
+                                                   for i in members],
+                          **extra},
             )
         if self.prefix.isChecked():
             for i, row in enumerate(self.result.rows):
@@ -384,7 +394,9 @@ class PatternsWindow(QWidget):
                 viewer.layers.selection.select_only(ref)
                 ref.visible = True
             else:
-                stack = [l for l in viewer.layers if l.name == "Targeted ions"]
+                stack = [l for l in viewer.layers
+                         if l.name == layer_name(
+                             "Targeted ions", self.selection.dataset_tag)]
                 if stack:
                     viewer.layers.selection.select_only(stack[0])
                     viewer.dims.set_current_step(0, int(ref))

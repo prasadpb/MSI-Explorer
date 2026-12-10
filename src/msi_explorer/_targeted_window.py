@@ -21,6 +21,7 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
+from ._datasets import layer_name
 from ._plot_utils import ppm_to_da
 from ._targeted import (
     batch_ion_images,
@@ -226,23 +227,28 @@ class TargetedWindow(QWidget):
         factor = max(int(math.sqrt(5000000 / stack[0].size)), 1)
         sel.SCALE_FACTOR = factor  # keeps cursor -> spectrum mapping valid
         scale = (factor, factor)
+        tag = sel.dataset_tag
+        extra = ({"dataset": tag, "dataset_name": sel.active_dataset.name}
+                 if tag else {})
         # pixel centres line up with the upscaled ion images of display_image
         shift = (factor - 1) / 2.0
         translate = (shift, shift)
         if self.output.currentText() == "One layer per ion":
             for i, image in enumerate(stack):
                 viewer.add_image(
-                    image, name=self._label(i), colormap="inferno",
+                    image, name=layer_name(self._label(i), tag),
+                    colormap="inferno",
                     scale=scale, translate=translate, visible=(i == 0),
-                    metadata={"mz": self.rows[i]["m/z"]},
+                    metadata={"mz": self.rows[i]["m/z"], **extra},
                 )
             return
-        for old in [l for l in viewer.layers if l.name == "Targeted ions"]:
+        stack_name = layer_name("Targeted ions", tag)
+        for old in [l for l in viewer.layers if l.name == stack_name]:
             viewer.layers.remove(old)
         layer = viewer.add_image(
-            stack, name="Targeted ions", colormap="inferno",
+            stack, name=stack_name, colormap="inferno",
             scale=(1,) + scale, translate=(0,) + translate,
-            metadata={"mz_list": [r["m/z"] for r in self.rows]},
+            metadata={"mz_list": [r["m/z"] for r in self.rows], **extra},
         )
 
         def show_label(event=None):

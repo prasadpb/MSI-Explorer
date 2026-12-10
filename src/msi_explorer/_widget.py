@@ -21,6 +21,7 @@ from qtpy.QtCore import Qt
 from qtpy.QtGui import QImage, QPixmap
 import cv2
 
+from ._datasets import DatasetRegistry, layer_dataset
 from ._selection import SelectionWindow
 from ._metadata import MetadataWindow
 from ._plot_utils import nearest_pixel
@@ -66,6 +67,7 @@ class MSI_Explorer(QWidget):
         """
         super().__init__()
         self.viewer = napari_viewer
+        self.registry = DatasetRegistry()
 
         ### QObjects
         
@@ -169,6 +171,10 @@ class MSI_Explorer(QWidget):
         top_buttons.layout().addWidget(self.btn_view_metadata)
 
         widget.layout().addWidget(top_buttons)
+        self.label_dataset = QLabel("No dataset loaded")
+        self.label_dataset.setStyleSheet("color: #555;")
+        self.label_dataset.setWordWrap(True)
+        widget.layout().addWidget(self.label_dataset)
         widget.layout().addWidget(self.btn_maximize_preprocessing)
         widget.layout().setAlignment(
             self.btn_maximize_preprocessing, Qt.AlignRight
@@ -243,14 +249,23 @@ class MSI_Explorer(QWidget):
         file_reader = napari_get_reader(filepath)
         if file_reader is None:
             return
+        known = self.registry.find_path(filepath)
+        if known is not None:
+            QMessageBox.information(
+                self, "Already loaded",
+                f"This file is already loaded as '{known.tag}'; it is now "
+                "the active dataset.")
+            self.set_active_dataset(known.tag)
+            return
 
         def work():
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 return file_reader(filepath)
 
-        self._run_background(work, self._file_loaded, self._file_load_failed,
-                             "Loading ...")
+        self._run_background(
+            work, lambda ms: self._file_loaded(ms, filepath),
+            self._file_load_failed, "Loading ...")
 
     def _file_load_failed(self, exc):
         if isinstance(exc, TypeError):
@@ -263,8 +278,11 @@ class MSI_Explorer(QWidget):
             msg.setText(f"The file could not be loaded: {exc}")
         msg.exec()
 
-    def _file_loaded(self, ms_object):
+    def _file_loaded(self, ms_object, filepath=""):
         self.ms_object = ms_object
+        # the new dataset joins the others (they stay loaded) and becomes
+        # the active one
+        self._loading = self.registry.add(ms_object, filepath or "")
 
         # check if data is in centroid mode
         if not self.ms_object.check_centroid():
@@ -278,22 +296,102 @@ class MSI_Explorer(QWidget):
                 self._run_background(
                     self.ms_object.centroid_data,
                     lambda _: self._finish_load(),
-                    self._file_load_failed, "Centroiding ...")
+                    self._centroid_failed, "Centroiding ...")
                 return
         self._finish_load()
 
-    def _finish_load(self):
-        # Take spectrum from the center as a default spectrum
-        x = int(self.ms_object.get_metadata()["max count x"] / 2)
-        y = int(self.ms_object.get_metadata()["max count y"] / 2)
+    def _centre_spectrum(self, ms):
+        """(index, x, y, spectrum) of the acquired pixel nearest the centre"""
+        x = int(ms.get_metadata()["max count x"] / 2)
+        y = int(ms.get_metadata()["max count y"] / 2)
         # the centre pixel may lie outside irregularly shaped tissue:
         # use the acquired pixel nearest to it
-        index = nearest_pixel(self.ms_object.coordinates, x, y)
-        x, y = self.ms_object.coordinates[index][:2]
+        index = nearest_pixel(ms.coordinates, x, y)
+        x, y = ms.coordinates[index][:2]
+        return index, x, y, ms.get_spectrum(index)
+
+    def _centroid_failed(self, exc):
+        loading = getattr(self, "_loading", None)
+        if loading is not None and loading.tag in self.registry:
+            self.registry.remove(loading.tag)
+            self._after_dataset_removed()
+        self._file_load_failed(exc)
+
+    def _update_dataset_label(self):
+        ds = self.registry.active
+        if ds is None:
+            self.label_dataset.setText("No dataset loaded")
+            self.label_dataset.setToolTip("")
+            return
+        n = len(self.registry)
+        self.label_dataset.setText(
+            f"Active dataset: {ds.tag}  ({ds.name})"
+            + (f"  \u2013  {n} loaded" if n > 1 else ""))
+        self.label_dataset.setToolTip(f"{ds.path}\n{ds.n_spectra} spectra")
+
+    def _hide_layers_of_other_datasets(self, tag):
+        """Images of other datasets sit in the same coordinate frame; hide
+        them (not remove) so the new dataset is readable."""
+        for layer in list(self.viewer.layers):
+            other = layer_dataset(layer)
+            if other is not None and other != tag:
+                layer.visible = False
+
+    def set_active_dataset(self, tag):
+        """Make a loaded dataset the one the windows act on."""
+        ds = self.registry.set_active(tag)
+        self.ms_object = ds.ms
+        index, x, y, spectrum = self._centre_spectrum(ds.ms)
+        sw = self.selection_window
+        sw.set_data(ds.ms, spectrum)
+        what = (f"Normalized ({ds.ms.norm_type})" if ds.ms.is_norm
+                else "Original")
+        sw.plot_spectrum(title=f"{what} {(x, y)}, #{index}")
+        sw.on_dataset_activated()
+        self._update_dataset_label()
+        self.btn_view_metadata.setEnabled(True)
+        self.btn_execute_preprocessing.setEnabled(True)
+
+    def _after_dataset_removed(self):
+        if self.registry.active is not None:
+            self.set_active_dataset(self.registry.active_tag)
+            return
+        self.ms_object = None
+        self.selection_window.reset()
+        self.selection_window.on_dataset_activated()
+        self._update_dataset_label()
+        self.btn_view_metadata.setEnabled(False)
+        self.btn_execute_preprocessing.setEnabled(False)
+
+    def rename_dataset(self, old, new):
+        """Change a tag everywhere (layer names, layer metadata, labels).
+        Raises ValueError for an invalid or used tag."""
+        from ._datasets import retag
+
+        self.registry.rename(old, new)
+        new = new.strip()
+        for layer in self.viewer.layers:
+            if layer_dataset(layer) == old:
+                layer.metadata["dataset"] = new
+                layer.name = retag(layer.name, old, new)
+        self.selection_window.refresh_dataset_ui()
+        self._update_dataset_label()
+
+    def close_dataset(self, tag):
+        """Remove a dataset, its image layers and free its memory."""
+        for layer in [l for l in self.viewer.layers
+                      if layer_dataset(l) == tag]:
+            self.viewer.layers.remove(layer)
+        self.registry.remove(tag)
+        self._after_dataset_removed()
+
+    def _finish_load(self):
+        # Take spectrum from the center as a default spectrum
+        index, x, y, spectrum = self._centre_spectrum(self.ms_object)
         title = f"Original {(x,y)}, #{index}"
-        self.selection_window.set_data(
-            self.ms_object, self.ms_object.get_spectrum(index)
-        )
+        self._hide_layers_of_other_datasets(self.registry.active_tag)
+        self.selection_window.set_data(self.ms_object, spectrum)
+        self.selection_window.refresh_dataset_ui()
         self.selection_window.plot_spectrum(title=title)
         try:
             self.selection_window.display_image_from_plot()
@@ -304,10 +402,10 @@ class MSI_Explorer(QWidget):
                 "Metadata is incorrect. Please make sure the max count x and y are correct."
             )
             msg.exec()
-            self.ms_object = None
-            self.selection_window.reset()
+            self.registry.remove(self.registry.active_tag)
+            self._after_dataset_removed()
             return
-        self.selection_window.mean_spectra.clear()
+        self._update_dataset_label()
 
         # enable buttons after loading data
         self.btn_view_metadata.setEnabled(True)

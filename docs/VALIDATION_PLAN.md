@@ -109,6 +109,21 @@ Design decisions already agreed: Anthropic API behind a provider interface; key 
 
 Agent limits stated to users: summaries (counts, m/z, ppm, descriptors) still go to the provider; the agent adds nothing to the viewer and writes no files in this version except user-initiated export of the session script and transcript.
 
+## 2b. Several datasets in one session (comparison, option 1)
+
+Scope agreed with the user: every layer carries its dataset (short tag in the name, full name in metadata), loading a second file keeps the first, and the same ions can be compared across datasets. Not in scope: alignment, resampling, merging or joint analysis of datasets.
+
+| # | Acceptance criterion | Tier |
+|---|---|---|
+| M1 | **Tags:** acronyms of file names are short (<= 6 characters), unique, editable; invalid or duplicate tags are refused; renaming updates layer names and metadata | A |
+| M2 | **Layers:** ion images, targeted, segmentation and pattern layers are named `<what> @TAG` and carry `dataset`/`dataset_name` metadata; replacing a layer only replaces that dataset's layer | A |
+| M3 | **No stale layers:** a new dataset hides (does not delete) the previous layers; selecting a layer of another dataset activates that dataset; spectrum markers use only the active dataset's layers; windows opened for another dataset are closed | A |
+| M4 | **Per dataset state:** display scale factor and cached mean spectra are per dataset; closing a dataset removes its layers and frees its memory; loading the same file twice is refused | A |
+| M5 | **Compare values equal the single-dataset functions;** ions outside a dataset's acquired range give no value (not zero) and no layer; shared contrast limits per ion | A |
+| M6 | **Compare warnings:** differing processing/normalization, no normalization, mass-offset spread above half the tolerance, different image sizes, ions outside the range | A |
+| M7 | **Real data:** the same ions of two real datasets give sensible tables and layers; memory with two large datasets is acceptable | U |
+| M8 | **Limits stated:** ROI and registration work on the active dataset only; datasets are not aligned; intensity comparison needs identical processing | O |
+
 ## 3. Datasets
 
 Real benchmark datasets are not stored in git; they are listed in `docs/datasets.md` (to be created when the first one is chosen). Until then, real-data validation is limited to the user's own acquisitions, which are described in the sign-off notes rather than committed.
@@ -127,4 +142,5 @@ Each release records: git commit, number of automated tests passed, list of U-it
 | 1.4 Patterns / co-localization | | | |
 | 1.5 Registration | | | |
 | 1.6 Online search | | | |
+| 2b Several datasets (M1-M8) | | | Implemented; M7 needs the user's real datasets |
 | 2 LLM agent (criteria L1-L11) | Approved by the user in chat ("go ahead with LLM agent implementation"); L10 pending the user's smoke test | 2026-12-10 | Tools: dropped registration, added safety limits (online queries off by default, no path arguments) |

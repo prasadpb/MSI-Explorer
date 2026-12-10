@@ -1,6 +1,7 @@
 import csv
 import os
 import math
+import re
 import cv2
 from qtpy.QtCore import Qt
 from qtpy.QtGui import QDoubleValidator
@@ -18,6 +19,7 @@ from qtpy.QtWidgets import (
     QFrame,
     QScrollArea,
     QSplitter,
+    QMessageBox,
 )
 
 from matplotlib.figure import Figure
@@ -30,6 +32,10 @@ import napari
 from PIL import ImageFont, ImageDraw, Image
 
 from ._database import DatabaseWindow
+from ._datasets import DatasetRegistry, layer_dataset, layer_name
+from ._datasets_window import DatasetsWindow
+from ._style import ACCENT, STYLE, WINDOW_TITLE
+from ._compare_window import CompareWindow
 from ._adducts import NEGATIVE, POSITIVE, mz_from_neutral
 from ._chat_window import ChatWindow
 from ._online_window import OnlineSearchWindow
@@ -47,48 +53,6 @@ from ._plot_utils import (
     zoom_window,
 )
 
-WINDOW_TITLE = "napari-MSI"
-ACCENT = "#2f6fed"
-STYLE = """
-QWidget#msi_window { background: #f4f5f8; }
-QWidget#msi_window QLabel { color: #2b2f36; }
-QLabel#msi_title { font-size: 17px; font-weight: 700; color: #1b2330; }
-QLabel#msi_subtitle { color: #6b7482; }
-QLabel[role="section"] { color: #6b7482; font-size: 10px; font-weight: 700;
-                         letter-spacing: 1px; }
-QLabel[role="hint"] { color: #6b7482; }
-QFrame#msi_card { background: #ffffff; border: 1px solid #e1e4ea;
-                  border-radius: 10px; }
-QFrame#msi_card QLabel { background: transparent; }
-QPushButton { background: #ffffff; border: 1px solid #cdd3dc;
-              border-radius: 6px; padding: 5px 12px; color: #1f2430; }
-QPushButton:hover { background: #eef3ff; border-color: #7aa2f7; }
-QPushButton:pressed { background: #dde8ff; }
-QPushButton:disabled { color: #a0a7b3; background: #f0f1f4;
-                       border-color: #e1e4ea; }
-QPushButton[accent="true"] { background: #2f6fed; color: #ffffff;
-                             border: 1px solid #2f6fed; font-weight: 600; }
-QPushButton[accent="true"]:hover { background: #2559c7;
-                                   border-color: #2559c7; }
-QPushButton[accent="true"]:disabled { background: #b9c9ee; color: #ffffff;
-                                      border-color: #b9c9ee; }
-QLineEdit, QComboBox { background: #ffffff; border: 1px solid #cdd3dc;
-                       border-radius: 6px; padding: 3px 8px;
-                       min-height: 20px; color: #1f2430; }
-QLineEdit:focus, QComboBox:focus { border-color: #2f6fed; }
-QLineEdit:disabled, QComboBox:disabled { background: #f0f1f4;
-                                         color: #a0a7b3; }
-QRadioButton { spacing: 6px; color: #2b2f36; }
-QSplitter::handle:vertical { background: #d3d8e0; height: 6px;
-                             margin: 2px 30%; border-radius: 3px; }
-QSplitter::handle:vertical:hover { background: #7aa2f7; }
-QScrollArea { background: transparent; border: none; }
-QScrollArea > QWidget > QWidget { background: transparent; }
-QScrollBar:vertical { width: 10px; background: transparent; }
-QScrollBar::handle:vertical { background: #c3c9d4; border-radius: 5px;
-                              min-height: 24px; }
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
-"""
 INK = "#4a5260"
 
 
@@ -198,14 +162,13 @@ class SelectionWindow(QWidget):
         self.setLayout(QVBoxLayout())
         self.layout().setContentsMargins(14, 12, 14, 14)
         self.layout().setSpacing(10)
-        self.SCALE_FACTOR:int
+        self._switching = False
 
         # self.plot()
         self.canvas = self.initialize_plot()
 
         self.metabolites = {}
         self.modified_metabolites = {}
-        self.mean_spectra = {}
 
         ### QObjects
 
@@ -423,7 +386,25 @@ class SelectionWindow(QWidget):
         title.setObjectName("msi_title")
         subtitle = QLabel("Spectrum explorer")
         subtitle.setObjectName("msi_subtitle")
-        self.layout().addLayout(_row(title, subtitle, "stretch"))
+        self.combo_dataset = QComboBox()
+        self.combo_dataset.setMinimumWidth(90)
+        self.combo_dataset.activated.connect(self._combo_changed)
+        self.label_active_ds = QLabel("no dataset loaded")
+        self.label_active_ds.setProperty("role", "hint")
+        btn_datasets = QPushButton("Datasets\u2026")
+        btn_datasets.setToolTip("List loaded datasets, rename their tags, "
+                                "close them")
+        btn_datasets.clicked.connect(self.open_datasets_window)
+        self.btn_compare = QPushButton("Compare\u2026")
+        self.btn_compare.setToolTip(
+            "Show the same ions of several datasets side by side, with "
+            "shared contrast and a statistics table")
+        self.btn_compare.clicked.connect(self.open_compare_window)
+        self.layout().addLayout(_row(
+            title, subtitle, "stretch", QLabel("Dataset"),
+            self.combo_dataset, self.label_active_ds, btn_datasets,
+            self.btn_compare))
+        self.refresh_dataset_ui()
 
         # spectrum card
         spec_card, spec_box = _card("Spectrum")
@@ -538,6 +519,132 @@ class SelectionWindow(QWidget):
             spectrum = self.ms_object.get_spectrum(index)
             self.current_spectrum = np.asarray(spectrum)
             self.plot_spectrum(title=title)
+
+    # ---- datasets ----------------------------------------------------
+    @property
+    def registry(self):
+        reg = getattr(self.parent, "registry", None)
+        return reg if isinstance(reg, DatasetRegistry) else None
+
+    @property
+    def active_dataset(self):
+        reg = self.registry
+        return reg.active if reg is not None else None
+
+    @property
+    def dataset_tag(self):
+        ds = self.active_dataset
+        return ds.tag if ds is not None else None
+
+    @property
+    def SCALE_FACTOR(self):
+        """display upscaling of the active dataset's layers"""
+        ds = self.active_dataset
+        if ds is not None:
+            return ds.scale_factor
+        return self.__dict__.get("_scale_factor")
+
+    @SCALE_FACTOR.setter
+    def SCALE_FACTOR(self, value):
+        ds = self.active_dataset
+        if ds is not None:
+            ds.scale_factor = value
+        self.__dict__["_scale_factor"] = value
+
+    @property
+    def mean_spectra(self):
+        ds = self.active_dataset
+        if ds is not None:
+            return ds.mean_spectra
+        return self.__dict__.setdefault("_mean_spectra", {})
+
+    def _in_active_dataset(self, layer):
+        """True for layers of the active dataset (and untagged layers)"""
+        tag = layer_dataset(getattr(layer, "metadata", None))
+        return tag is None or tag == self.dataset_tag
+
+    def refresh_dataset_ui(self):
+        """Dataset selector and the name of the active dataset"""
+        reg = self.registry
+        self.combo_dataset.blockSignals(True)
+        self.combo_dataset.clear()
+        if reg is not None:
+            for ds in reg:
+                self.combo_dataset.addItem(ds.tag, ds.tag)
+                self.combo_dataset.setItemData(
+                    self.combo_dataset.count() - 1,
+                    f"{ds.name}\n{ds.path}", Qt.ToolTipRole)
+            if reg.active is not None:
+                self.combo_dataset.setCurrentIndex(
+                    reg.tags.index(reg.active_tag))
+        self.combo_dataset.blockSignals(False)
+        ds = self.active_dataset
+        if ds is None:
+            self.label_active_ds.setText("no dataset loaded")
+            self.label_active_ds.setToolTip("")
+        else:
+            name = ds.name if len(ds.name) <= 34 else ds.name[:33] + "\u2026"
+            self.label_active_ds.setText(name)
+            self.label_active_ds.setToolTip(f"{ds.name}\n{ds.path}\n"
+                                            f"{ds.n_spectra} spectra")
+        self.combo_dataset.setToolTip(
+            "Active dataset: the spectrum window, the analysis windows and "
+            "the chat agent act on it. Selecting one of its image layers "
+            "in napari activates it too.")
+
+    def on_dataset_activated(self):
+        """After the active dataset changed: windows opened for the previous
+        one are closed (they would act on the wrong data)."""
+        for name in ("targeted_window", "segmentation_window",
+                     "patterns_window", "registration_window",
+                     "online_window"):
+            win = getattr(self, name, None)
+            if win is not None and win.isVisible():
+                win.close()
+        self._marker_mzs = []
+        self.refresh_dataset_ui()
+
+    def _combo_changed(self, index):
+        tag = self.combo_dataset.itemData(index)
+        if tag and hasattr(self.parent, "set_active_dataset"):
+            self.parent.set_active_dataset(tag)
+
+    def _follow_layer_dataset(self, layer):
+        """A layer of another dataset was selected: make that dataset
+        active (spectrum, double-click and analyses then match the image)."""
+        tag = layer_dataset(getattr(layer, "metadata", None))
+        reg = self.registry
+        if (tag and reg is not None and tag in reg and tag != reg.active_tag
+                and not self._switching
+                and hasattr(self.parent, "set_active_dataset")):
+            self._switching = True
+            try:
+                self.parent.set_active_dataset(tag)
+            finally:
+                self._switching = False
+
+    def _tag_title(self, window):
+        """Window title ends with the dataset the window works on"""
+        tag = self.dataset_tag
+        if tag and self.registry is not None and len(self.registry) > 1:
+            window.setWindowTitle(f"{window.windowTitle()} [{tag}]")
+
+    def open_datasets_window(self):
+        self.datasets_window = DatasetsWindow(self)
+        self.datasets_window.show()
+        self.datasets_window.raise_()
+
+    def open_compare_window(self):
+        reg = self.registry
+        if reg is None or len(reg) < 2:
+            QMessageBox.information(
+                self, "Compare datasets",
+                "Load at least two datasets first (Load imzML in the main "
+                "panel, once per file).")
+            return
+        self.compare_window = CompareWindow(self)
+        self.compare_window.show()
+        self.compare_window.raise_()
 
     def keyPressEvent(self, event):
         """
@@ -663,7 +770,7 @@ class SelectionWindow(QWidget):
     def _active_mz(self):
         """m/z of the active layer (None if it is not an ion image)"""
         active = self.viewer.layers.selection.active
-        if active is None:
+        if active is None or not self._in_active_dataset(active):
             return None
         return layer_mz(getattr(active, "metadata", None), self._current_step())
 
@@ -677,6 +784,8 @@ class SelectionWindow(QWidget):
         ordered += [layer for layer in layers if layer is not active]
         mzs = []
         for layer in ordered:
+            if not self._in_active_dataset(layer):
+                continue
             mz = layer_mz(getattr(layer, "metadata", None), step)
             if mz is not None and mz not in mzs:
                 mzs.append(mz)
@@ -761,6 +870,8 @@ class SelectionWindow(QWidget):
     def _on_active_layer(self, event=None):
         """Clicking an ion image layer: zoom to its m/z and mark it"""
         try:
+            self._follow_layer_dataset(
+                self.viewer.layers.selection.active)
             self.sync_markers()
             mz = self._active_mz()
             if (
@@ -810,7 +921,10 @@ class SelectionWindow(QWidget):
 
     def plot_spectrum(self, spectrum=None, title=None):
         if title is None:
-            title = self.axes.get_title()
+            title = self.axes.get_title(loc="left")
+        reg, tag = self.registry, self.dataset_tag
+        if title and tag and reg is not None and len(reg) > 1:
+            title = f"[{tag}] " + re.sub(r"^\[[^\]]*\]\s*", "", title)
         self.axes.clear()
         if spectrum is None:
             spectrum = self.current_spectrum
@@ -863,6 +977,7 @@ class SelectionWindow(QWidget):
             print("Load data and select a database first")
             return
         self.targeted_window = TargetedWindow(self)
+        self._tag_title(self.targeted_window)
         self.targeted_window.show()
 
     def open_segmentation_window(self):
@@ -873,6 +988,7 @@ class SelectionWindow(QWidget):
             print("Load data first")
             return
         self.segmentation_window = SegmentationWindow(self)
+        self._tag_title(self.segmentation_window)
         self.segmentation_window.show()
 
     def open_online_window(self):
@@ -883,6 +999,7 @@ class SelectionWindow(QWidget):
             print("Load data first")
             return
         self.online_window = OnlineSearchWindow(self)
+        self._tag_title(self.online_window)
         self.online_window.show()
 
     def open_chat_window(self):
@@ -905,6 +1022,7 @@ class SelectionWindow(QWidget):
             print("Load data first")
             return
         self.registration_window = RegistrationWindow(self)
+        self._tag_title(self.registration_window)
         self.registration_window.show()
 
     def open_patterns_window(self):
@@ -915,6 +1033,7 @@ class SelectionWindow(QWidget):
             print("Load data first")
             return
         self.patterns_window = PatternsWindow(self)
+        self._tag_title(self.patterns_window)
         self.patterns_window.show()
 
     def select_database(self):
@@ -950,14 +1069,19 @@ class SelectionWindow(QWidget):
         dims = (height, width)
         image = cv2.resize(image, None, fx = self.SCALE_FACTOR, fy = self.SCALE_FACTOR, interpolation = cv2.INTER_NEAREST)
         print(f"scaling image with factor {self.SCALE_FACTOR} for a total of {image.size} pixels")
+        tag = self.dataset_tag
+        ds = self.active_dataset
+        metadata = {"mz": float(mz), "tol": float(tolerance)}
+        if tag:
+            metadata.update(dataset=tag, dataset_name=ds.name)
         if self.radio_btn_replace_layer.isChecked():
             try:
-                self.viewer.layers.remove("main view")
+                self.viewer.layers.remove(layer_name("main view", tag))
             except ValueError:
                 pass
             layer = self.viewer.add_image(
-                image, name="main view", colormap="inferno",
-                metadata={"mz": float(mz), "tol": float(tolerance)},
+                image, name=layer_name("main view", tag), colormap="inferno",
+                metadata=metadata,
             )
         else:
             layername = (
@@ -967,8 +1091,8 @@ class SelectionWindow(QWidget):
                 + str(round(mz + tolerance, 3))
             )
             layer = self.viewer.add_image(
-                image, name=layername, colormap="inferno",
-                metadata={"mz": float(mz), "tol": float(tolerance)},
+                image, name=layer_name(layername, tag), colormap="inferno",
+                metadata=metadata,
             )
         
         def on_colormap_change(event):

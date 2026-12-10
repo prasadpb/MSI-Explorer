@@ -22,6 +22,7 @@ from qtpy.QtWidgets import (
 )
 
 from . import _segmentation as seg
+from ._datasets import layer_name
 
 HELP = (
     "Segments are descriptive, data-driven partitions of the pixels; k is "
@@ -263,20 +264,25 @@ class SegmentationWindow(QWidget):
         scale = (factor, factor)
         shift = (factor - 1) / 2.0  # align with upscaled ion images
         translate = (shift, shift)
-        name = f"Segments: {meta['method_label']} k={meta['k']}"
+        tag = sel.dataset_tag
+        extra = ({"dataset": tag, "dataset_name": sel.active_dataset.name}
+                 if tag else {})
+        name = layer_name(f"Segments: {meta['method_label']} k={meta['k']}",
+                          tag)
         for old in [l for l in viewer.layers if l.name == name]:
             viewer.layers.remove(old)
         viewer.add_labels(result.labels, name=name, scale=scale,
                           translate=translate,
-                          metadata={"segmentation": meta})
-        map_name = ("NMF components" if meta["method"] == "nmf"
-                    else "PC scores") + f" ({meta['method_label']})"
+                          metadata={"segmentation": meta, **extra})
+        map_name = layer_name(
+            ("NMF components" if meta["method"] == "nmf" else "PC scores")
+            + f" ({meta['method_label']})", tag)
         for old in [l for l in viewer.layers if l.name == map_name]:
             viewer.layers.remove(old)
         maps = np.nan_to_num(result.maps, nan=0.0)
         viewer.add_image(maps, name=map_name, colormap="viridis",
                          scale=(1,) + scale, translate=(0,) + translate,
-                         visible=False)
+                         visible=False, metadata=dict(extra))
 
     # ------------------------------------------------------------------
     def save_labels(self):

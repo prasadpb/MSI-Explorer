@@ -21,7 +21,7 @@ The MSI-Explorer napari plugin is a powerful tool designed for targeted biochemi
 
 Check an installation with `msi-explorer --check`. Update with `git pull`.
 
-Guides: [Quick start](docs/QUICKSTART.md) | [Tutorial](docs/TUTORIAL.md) | [Troubleshooting](docs/TROUBLESHOOTING.md) | [Chat agent](docs/agent.md) | [Validation plan](docs/VALIDATION_PLAN.md) | [Data sources](docs/data_sources.md) | [Changelog](CHANGELOG.md)
+Guides: [Quick start](docs/QUICKSTART.md) | [Tutorial](docs/TUTORIAL.md) | [Troubleshooting](docs/TROUBLESHOOTING.md) | [Chat agent](docs/agent.md) | [Several datasets](docs/multi_dataset.md) | [Audit on your data](docs/audit.md) | [Validation plan](docs/VALIDATION_PLAN.md) | [Data sources](docs/data_sources.md) | [Changelog](CHANGELOG.md)
 
 Maintainers: `python tools/build_release.py` builds `dist/MSI-Explorer-<version>.zip` from the committed tree. Headless tests: `QT_QPA_PLATFORM=offscreen pytest src/msi_explorer/_tests`.
 
@@ -32,6 +32,7 @@ Maintainers: `python tools/build_release.py` builds `dist/MSI-Explorer-<version>
 - **Spatial patterns**: rule-based pattern classes (hot-spot, gradient, peripheral, central, segment-specific, diffuse, noise-like) with editable thresholds, data-driven ion groups, and co-localization (Pearson/Spearman, no p-values, trend-corrected r reported). Classes are descriptive, not biological conclusions. Results go to per-class napari layers and a sortable table (CSV/npz export).
 - **Registration**: landmark-based registration (affine or similarity) of an optical image (PNG/JPG/TIFF) to the MSI grid, with fit residuals and leave-one-out error in MSI pixels and um; overlay in napari, optical regions mapped to the MSI ROI (feeds *Mean spectrum of ROI*), and overlay export at optical resolution (display only). The registration is saved as JSON.
 - **Chat agent** (optional, `pip install "msi-explorer[llm]"`, needs your own Anthropic API key): ask for analyses in plain language; it calls the tools above, cannot change data, sends summaries only by default and exports a replayable script. See `docs/agent.md`.
+- **Several datasets** in one session: short `@TAG` in layer names, dataset selector, side-by-side comparison of the same ions with shared contrast and a statistics table. See `docs/multi_dataset.md`.
 - **Online search**: candidates for an m/z from PubChem, ChEBI, LIPID MAPS and a local HMDB/LMDB index you import yourself, with polarity/adduct, ppm tolerance, an optional isotope-pattern check against your spectrum, and source/version/date for every hit. Results are putative annotations (MSI level 3-4), never identifications. See `docs/data_sources.md`.
 
 ## Installation

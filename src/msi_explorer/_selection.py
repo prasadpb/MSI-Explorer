@@ -27,6 +27,7 @@ from PIL import ImageFont, ImageDraw, Image
 
 from ._database import DatabaseWindow
 from ._adducts import NEGATIVE, POSITIVE, mz_from_neutral
+from ._chat_window import ChatWindow
 from ._online_window import OnlineSearchWindow
 from ._patterns_window import PatternsWindow
 from ._registration_window import RegistrationWindow
@@ -199,6 +200,13 @@ class SelectionWindow(QWidget):
             "for candidates of an m/z (putative annotations)"
         )
         btn_online.clicked.connect(self.open_online_window)
+        btn_chat = QPushButton("Chat agent")
+        btn_chat.setMaximumWidth(110)
+        btn_chat.setToolTip(
+            "Ask an assistant to run analyses (needs an API key and the "
+            "optional 'anthropic' package; summaries only by default)"
+        )
+        btn_chat.clicked.connect(self.open_chat_window)
         self.label_selected_db = QLabel("none selected")
         self.label_selected_db.setMaximumWidth(260)
         self.selected_databases = []
@@ -369,6 +377,7 @@ class SelectionWindow(QWidget):
         database_frame.layout().addWidget(btn_patterns)
         database_frame.layout().addWidget(btn_registration)
         database_frame.layout().addWidget(btn_online)
+        database_frame.layout().addWidget(btn_chat)
 
         self.layout().addWidget(database_frame)
         self.layout().addWidget(line_3)
@@ -776,6 +785,18 @@ class SelectionWindow(QWidget):
             return
         self.online_window = OnlineSearchWindow(self)
         self.online_window.show()
+
+    def open_chat_window(self):
+        """
+        Opens the [ChatWindow] (analysis agent)
+        """
+        if not hasattr(self, "ms_object"):
+            print("Load data first")
+            return
+        if getattr(self, "chat_window", None) is None:
+            self.chat_window = ChatWindow(self)
+        self.chat_window.show()
+        self.chat_window.raise_()
 
     def open_registration_window(self):
         """

@@ -32,3 +32,7 @@ Ion masses are those of the original plug-in (`_adducts.py`): proton mass for
 `+H`, ion masses for Na/K/NH4, neutral atomic mass for Cl/Br (the electron
 mass, 0.55 mDa, is not added, about 1 ppm at m/z 500). Tolerances in this
 module are always ppm; `ppm = (observed - theoretical) / theoretical * 1e6`.
+
+## Chat agent and the language-model provider
+
+The optional chat agent (docs/agent.md) sends the conversation, tool descriptions and tool-result *summaries* (counts, m/z, ppm, descriptors; no spectra or pixel data; file names removed) to the Anthropic API with the key you provide. When you allow online queries it can trigger the database searches above on your behalf; those requests still carry only masses, formulas and adducts. Review your organisation's data policy before use.

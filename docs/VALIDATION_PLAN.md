@@ -127,4 +127,4 @@ Each release records: git commit, number of automated tests passed, list of U-it
 | 1.4 Patterns / co-localization | | | |
 | 1.5 Registration | | | |
 | 1.6 Online search | | | |
-| 2 LLM agent (criteria L1-L11) | | | |
+| 2 LLM agent (criteria L1-L11) | Approved by the user in chat ("go ahead with LLM agent implementation"); L10 pending the user's smoke test | 2026-12-10 | Tools: dropped registration, added safety limits (online queries off by default, no path arguments) |

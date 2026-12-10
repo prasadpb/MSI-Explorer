@@ -136,3 +136,32 @@ def test_new_dataset_starts_new_conversation(app, ms, monkeypatch):
     wait(app, win)
     assert win.agent is not first and win.session.ms is win.selection.ms_object
     assert "starting a new conversation" in win.view.toPlainText()
+
+
+def test_local_provider_selection_banner_and_factory(app, ms, monkeypatch):
+    from msi_explorer._chat_window import (BANNER_LOCAL, BANNER_REMOTE,
+                                           DEFAULT_LOCAL_MODEL)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    seen = {}
+
+    def factory(key, model, base_url=None):
+        seen.update(key=key, model=model, base_url=base_url)
+        return FakeProvider([say("ok")])
+
+    win = ChatWindow(NS(ms_object=ms), provider_factory=factory)
+    win.provider_box.setCurrentIndex(1)
+    assert win.model.text() == DEFAULT_LOCAL_MODEL
+    assert win.banner.text().startswith(BANNER_LOCAL)
+    win.url.setText("https://gateway.example.org/v1")
+    assert win.banner.text().startswith(BANNER_REMOTE)
+    win.url.setText("http://localhost:11434/v1")
+    win.allow_excerpts.setChecked(True)
+    assert "excerpts" in win.banner.text()
+    win.input.setPlainText("hi")
+    win.send()
+    wait(app, win)
+    assert seen == {"key": "", "model": DEFAULT_LOCAL_MODEL,
+                    "base_url": "http://localhost:11434/v1"}
+    win.provider_box.setCurrentIndex(0)           # back to Anthropic
+    assert win.model.text() != DEFAULT_LOCAL_MODEL
+    assert win.banner.text() == BANNER_EXCERPT

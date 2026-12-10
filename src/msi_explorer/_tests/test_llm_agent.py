@@ -6,7 +6,9 @@ import pytest
 from msi_explorer.llm import grounding
 from msi_explorer.llm.agent import Agent
 from msi_explorer.llm.providers import (AnthropicProvider, FakeProvider,
-                                        ProviderUnavailable, call, calls, say)
+                                        OpenAICompatProvider,
+                                        ProviderUnavailable, call, calls,
+                                        is_local_url, say)
 from msi_explorer.llm.system_prompt import SYSTEM_PROMPT
 
 from .llm_fixtures import MZ_ALL, MZ_CORE, MZ_RIM, ms, session  # noqa: F401
@@ -39,7 +41,7 @@ def test_multi_step_chain_and_logging(session):
     last = prov.requests[-1]["messages"][-1]
     assert last["role"] == "user" and last["content"][0]["type"] == "tool_result"
     assert prov.requests[0]["system"] == SYSTEM_PROMPT
-    assert len(prov.requests[0]["tools"]) == 12
+    assert len(prov.requests[0]["tools"]) == 13
 
 
 def test_parallel_calls_and_unknown_tool_recovery(session):
@@ -201,3 +203,112 @@ def test_system_prompt_wording():
     assert "putative" in low and "msi level 3-4" in low
     assert "never write that a compound was" in low
     assert "observation" in low and "interpretation" in low
+
+
+# ---- OpenAI-compatible / Ollama provider (stub transport, no network) ----
+class Transport:
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.sent = []
+
+    def __call__(self, url, payload, headers, timeout):
+        import copy
+        self.sent.append((url, copy.deepcopy(payload), dict(headers)))
+        r = self.replies.pop(0)
+        if isinstance(r, BaseException):
+            raise r
+        return r
+
+
+def _msg(content=None, tool_calls=None, finish="stop"):
+    m = {"role": "assistant", "content": content}
+    if tool_calls:
+        m["tool_calls"] = tool_calls
+    return {"choices": [{"message": m, "finish_reason": finish}]}
+
+
+def test_openai_compat_request_shape_and_message_conversion():
+    t = Transport(_msg("done"))
+    p = OpenAICompatProvider(base_url="http://localhost:11434/v1/",
+                             model="m", transport=t)
+    msgs = [
+        {"role": "user", "content": [{"type": "text", "text": "hi"}]},
+        {"role": "assistant", "content": [
+            {"type": "text", "text": "calling"},
+            {"type": "tool_use", "id": "c1", "name": "list_results",
+             "input": {"a": 1}}]},
+        {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "c1", "content": "{}",
+             "is_error": False}]},
+    ]
+    tools = [{"name": "list_results", "description": "d",
+              "input_schema": {"type": "object", "properties": {}}}]
+    out = p.complete("SYS", msgs, tools)
+    url, payload, headers = t.sent[0]
+    assert url == "http://localhost:11434/v1/chat/completions"
+    assert headers == {}                      # no key for local servers
+    assert payload["messages"][0] == {"role": "system", "content": "SYS"}
+    assert payload["messages"][1] == {"role": "user", "content": "hi"}
+    a = payload["messages"][2]
+    assert a["content"] == "calling" and a["tool_calls"][0]["id"] == "c1"
+    assert json.loads(a["tool_calls"][0]["function"]["arguments"]) == {"a": 1}
+    assert payload["messages"][3] == {"role": "tool", "tool_call_id": "c1",
+                                      "content": "{}"}
+    assert payload["tools"][0]["function"]["parameters"] == tools[0][
+        "input_schema"]
+    assert payload["temperature"] == 0.0 and payload["stream"] is False
+    assert out == {"content": [{"type": "text", "text": "done"}],
+                   "stop_reason": "end_turn"}
+
+
+def test_openai_compat_parses_tool_calls_and_bad_arguments():
+    t = Transport(_msg(None, [
+        {"id": "", "function": {"name": "top_peaks",
+                                "arguments": '{"n": 3}'}},
+        {"id": "x2", "function": {"name": "top_peaks",
+                                  "arguments": "{not json"}},
+        {"id": "x3", "function": {"name": "top_peaks",
+                                  "arguments": {"n": 2}}},
+    ], "tool_calls"), _msg("cut", finish="length"))
+    p = OpenAICompatProvider(model="m", transport=t)
+    out = p.complete("s", [{"role": "user", "content": "q"}], [])
+    uses = out["content"]
+    assert out["stop_reason"] == "tool_use"
+    assert uses[0]["input"] == {"n": 3} and uses[0]["id"].startswith("call_")
+    assert "_unparsed_arguments" in uses[1]["input"]
+    assert uses[2]["input"] == {"n": 2}
+    assert p.complete("s", [], [])["stop_reason"] == "max_tokens"
+
+
+def test_openai_compat_errors_key_and_locality():
+    p = OpenAICompatProvider(base_url="https://gw.example.org/v1",
+                             api_key="gw-SECRET", transport=Transport(
+                                 {"oops": 1}))
+    assert not p.local and is_local_url("http://127.0.0.1:8000/v1")
+    assert not is_local_url("https://gw.example.org/v1")
+    with pytest.raises(RuntimeError, match="unexpected reply"):
+        p.complete("s", [], [])
+    assert "gw-SECRET" not in p.scrub("bad key gw-SECRET")
+    t = Transport({"choices": [{"message": {"content": "x"}}]})
+    p.complete.__self__._transport = t
+    p.complete("s", [], [])
+    assert t.sent[0][2] == {"Authorization": "Bearer gw-SECRET"}
+    with pytest.raises(ProviderUnavailable, match="server address"):
+        OpenAICompatProvider(base_url="")
+
+
+def test_openai_compat_runs_the_agent_loop_end_to_end(session):
+    t = Transport(
+        _msg(None, [{"id": "c1", "function": {
+            "name": "top_peaks", "arguments": '{"n": 2}'}}], "tool_calls"),
+        _msg("Observation: see top_peaks."))
+    agent = Agent(session, OpenAICompatProvider(model="m", transport=t))
+    ev = list(agent.run_turn("what is most abundant?"))
+    assert [e["type"] for e in ev] == ["user", "tool_call", "tool_result",
+                                      "text", "done"]
+    assert not ev[2]["error"]
+    second = t.sent[1][1]["messages"]
+    assert second[-1]["role"] == "tool" and second[-1]["tool_call_id"] == "c1"
+    assert "peaks" in second[-1]["content"]
+    # privacy: nothing array-like went to the server
+    assert len(json.dumps(t.sent[1][1])) < 30000

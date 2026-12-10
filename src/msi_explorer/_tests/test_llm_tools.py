@@ -15,7 +15,7 @@ def test_tool_specs_are_valid_and_cover_plan():
     assert {"dataset_summary", "processing_state", "ion_image_stats",
             "targeted_extract", "segment", "scan_k", "spatial_patterns",
             "colocalization", "annotate_mz", "list_results",
-            "describe_result", "ion_image_excerpt"} == names
+            "describe_result", "ion_image_excerpt", "top_peaks"} == names
     for s in specs:
         assert s["input_schema"]["type"] == "object"
         # no tool accepts a path or file name
@@ -173,3 +173,38 @@ def test_no_tool_text_claims_identification(session):
     blob = json.dumps(tools.tool_specs()).lower()
     for word in ("identified", "confirmed"):
         assert word not in blob
+
+
+def test_top_peaks_finds_the_planted_ions_and_states_context(session):
+    out = tools.run_tool(session, "top_peaks", {"n": 3})
+    assert not out.error, out.result
+    r = out.result
+    assert {round(p["mz"], 4) for p in r["peaks"]} == {
+        round(MZ_CORE, 4), round(MZ_RIM, 4), round(MZ_ALL, 4)}
+    assert [p["rank"] for p in r["peaks"]] == [1, 2, 3]
+    assert r["peaks"][0]["percent_of_base_peak"] == 100.0
+    assert "mean intensity" in r["ranked_by"]
+    assert r["normalization"] == session.ms.norm_type
+    assert "putative" in r["caveat"] and "matrix" in r["caveat"]
+    by = {round(p["mz"], 4): p for p in r["peaks"]}
+    assert by[round(MZ_ALL, 4)]["coverage"] > 0.9       # everywhere
+    assert 0.3 < by[round(MZ_CORE, 4)]["coverage"] < 0.7  # left half
+
+
+def test_top_peaks_window_separation_and_errors(session):
+    out = tools.run_tool(session, "top_peaks",
+                         {"n": 5, "mz_min": MZ_RIM - 1, "mz_max": MZ_RIM + 1})
+    mzs = [p["mz"] for p in out.result["peaks"]]
+    assert abs(mzs[0] - MZ_RIM) < 1e-6
+    assert all(MZ_RIM - 1 <= m <= MZ_RIM + 1 for m in mzs)
+    ppm = [abs(a - b) / b * 1e6 for i, a in enumerate(mzs)
+           for b in mzs[:i]]
+    assert all(d >= 20 for d in ppm)
+    assert tools.run_tool(session, "top_peaks", {"mz_min": 300}).error
+    assert tools.run_tool(session, "top_peaks",
+                          {"mz_min": 400, "mz_max": 300}).error
+    assert tools.run_tool(session, "top_peaks", {"n": 500}).error
+    # deterministic: same digest on repeat (replayable)
+    a = tools.run_tool(session, "top_peaks", {"n": 4})
+    b = tools.run_tool(session, "top_peaks", {"n": 4})
+    assert a.digest == b.digest and a.replayable

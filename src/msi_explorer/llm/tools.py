@@ -378,6 +378,63 @@ def t_annotate_mz(session, a):
     return summary
 
 
+def t_top_peaks(session, a):
+    """Most intense peaks of the mean spectrum (local maxima, separated)."""
+    lo, hi = a["mz_min"], a["mz_max"]
+    if (lo is None) != (hi is None):
+        raise ToolError("give both mz_min and mz_max, or neither")
+    if lo is not None and hi <= lo:
+        raise ToolError("mz_max must be larger than mz_min")
+    mz, mean = session.mean_spectrum()
+    mz = np.asarray(mz, dtype=float)
+    mean = np.asarray(mean, dtype=float)
+    keep = np.ones(mz.size, bool) if lo is None else (mz >= lo) & (mz <= hi)
+    mz, mean = mz[keep], mean[keep]
+    if mz.size == 0:
+        raise ToolError("no data in that m/z window")
+    left = np.r_[-np.inf, mean[:-1]]
+    right = np.r_[mean[1:], -np.inf]
+    cand = np.flatnonzero((mean > left) & (mean >= right) & (mean > 0))
+    cand = cand[np.argsort(-mean[cand], kind="stable")]
+    picked = []
+    for i in cand:
+        if all(abs(mz[i] - mz[j]) / mz[j] * 1e6 >= a["min_separation_ppm"]
+               for j in picked):
+            picked.append(i)
+            if len(picked) == a["n"]:
+                break
+    out = {"processing": _processing(session)["order_of_operations"],
+           "normalization": session.ms.norm_type,
+           "ranked_by": "mean intensity over all acquired pixels (zeros "
+                        "count), current normalization",
+           "n_pixels": int(len(session.spectra)),
+           "centroided": bool(session.ms.is_centroid),
+           "min_separation_ppm": a["min_separation_ppm"],
+           "n_candidates_local_maxima": int(cand.size),
+           "caveat": "Abundant ions are often matrix, background, in-source "
+                     "fragments or adducts, and isotopologues of one "
+                     "compound appear as separate peaks. Ranking by "
+                     "abundance is not tissue-specific (no off-tissue "
+                     "reference). Peak m/z is the spectrum axis value; "
+                     "annotation from it is putative."}
+    if not picked:
+        out["peaks"] = []
+        return out
+    top = [mz[i] for i in picked]
+    imgs = batch_ion_images(session.spectra, session.coordinates, top,
+                            a["tolerance"], "ppm", session.shape)
+    mask = session.pixel_mask()
+    base = float(mean[picked[0]])
+    out["coverage_window"] = _ppm_or_da("ppm", a["tolerance"])
+    out["peaks"] = [{
+        "rank": r + 1, "mz": float(mz[i]),
+        "mean_intensity": float(mean[i]),
+        "percent_of_base_peak": float(100.0 * mean[i] / base),
+        "coverage": float((np.asarray(imgs[r])[mask] > 0).mean()),
+    } for r, i in enumerate(picked)]
+    return out
+
+
 def t_list_results(session, a):
     return {"results": [{"id": r.id, "kind": r.kind, "parameters": r.params}
                         for r in session.results.values()]}
@@ -475,6 +532,22 @@ TOOLS = {t.name: t for t in [
          "Normalization, order of operations, centroiding, acquired m/z "
          "range of the data currently in use.", _schema({}),
          t_processing_state),
+    Tool("top_peaks",
+         "The most intense peaks of the mean spectrum (separated local "
+         "maxima) with mean intensity, percent of base peak and pixel "
+         "coverage. Use for 'what is the most abundant ion?'.",
+         _schema({"n": {"type": "integer", "minimum": 1, "maximum": 50,
+                        "default": 10},
+                  "min_separation_ppm": _num_prop(
+                      "minimum spacing between reported peaks", 20.0, 1.0,
+                      5000.0),
+                  "tolerance": _num_prop("ppm window for the coverage "
+                                         "image", 5.0, 1e-4, 1000.0),
+                  "mz_min": {"type": "number", "default": None,
+                             "description": "optional lower m/z"},
+                  "mz_max": {"type": "number", "default": None,
+                             "description": "optional upper m/z (give both "
+                                            "or neither)"}}), t_top_peaks),
     Tool("ion_image_stats",
          "Summary statistics (not the image) of one ion image: total, max, "
          "coverage. Tolerance is in ppm unless unit is Da.",

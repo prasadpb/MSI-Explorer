@@ -14,6 +14,7 @@ from napari.qt.threading import thread_worker
 from qtpy.QtCore import Qt, Signal
 from qtpy.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
@@ -29,8 +30,10 @@ from qtpy.QtWidgets import (
 
 from .llm import log as llog
 from .llm.agent import Agent
-from .llm.providers import (DEFAULT_MODEL, AnthropicProvider,
-                            ProviderUnavailable)
+from .llm.providers import (DEFAULT_LOCAL_MODEL, DEFAULT_LOCAL_URL,
+                            DEFAULT_MODEL, AnthropicProvider,
+                            OpenAICompatProvider, ProviderUnavailable,
+                            is_local_url)
 from .llm.session import AnalysisSession
 
 BANNER_SUMMARY = ("Privacy: summaries only - metadata, counts, m/z, ppm and "
@@ -38,6 +41,12 @@ BANNER_SUMMARY = ("Privacy: summaries only - metadata, counts, m/z, ppm and "
                   "data, no file names.")
 BANNER_EXCERPT = ("Privacy: summaries plus small image excerpts that you "
                   "approve one by one.")
+BANNER_LOCAL = ("Privacy: local model on this computer - nothing is sent "
+                "over the internet (the model still sees summaries only).")
+BANNER_REMOTE = ("Privacy: summaries are sent to the model server you "
+                 "entered (not this computer). Check that you are allowed "
+                 "to do this with your data.")
+PROVIDERS = ["Anthropic API", "Local / OpenAI-compatible server (Ollama)"]
 INTRO = ("Ask for analyses in plain language, e.g. \"summarize the "
          "dataset\", \"extract ions 328.9 and 385.1 and classify their "
          "spatial patterns\", \"segment into 4 clusters\". The assistant can "
@@ -51,7 +60,10 @@ def _run_agent(agent, text):
         yield event
 
 
-def default_provider(api_key, model):
+def default_provider(api_key, model, base_url=None):
+    if base_url:
+        return OpenAICompatProvider(base_url=base_url, model=model,
+                                    api_key=api_key or None)
     return AnthropicProvider(api_key=api_key or None, model=model)
 
 
@@ -87,17 +99,23 @@ class ChatWindow(QWidget):
         self.layout().addWidget(self.banner)
 
         form = QFormLayout()
+        self.provider_box = QComboBox()
+        self.provider_box.addItems(PROVIDERS)
+        form.addRow("Provider", self.provider_box)
         self.model = QLineEdit(DEFAULT_MODEL)
         form.addRow("Model", self.model)
+        self.url = QLineEdit(DEFAULT_LOCAL_URL)
+        form.addRow("Server URL", self.url)
         self.key = QLineEdit()
         self.key.setEchoMode(QLineEdit.Password)
-        self.key.setPlaceholderText("API key (kept in memory only)")
         self.have_env_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
-        if self.have_env_key:
-            form.addRow("API key", QLabel("from ANTHROPIC_API_KEY"))
-        else:
-            form.addRow("API key", self.key)
+        self.env_key_label = QLabel("from ANTHROPIC_API_KEY")
+        form.addRow("API key", self.key)
+        form.addRow("API key ", self.env_key_label)
+        self._form = form
         self.layout().addLayout(form)
+        self.provider_box.currentIndexChanged.connect(self._provider_changed)
+        self.url.textChanged.connect(self._update_banner)
 
         self.allow_online = QCheckBox(
             "Allow online database queries (sends only masses, formulas, "
@@ -107,6 +125,7 @@ class ChatWindow(QWidget):
         self.allow_excerpts.toggled.connect(self._update_banner)
         self.layout().addWidget(self.allow_online)
         self.layout().addWidget(self.allow_excerpts)
+        self._provider_changed()
 
         self.view = QTextBrowser()
         self.view.setOpenLinks(False)
@@ -140,9 +159,43 @@ class ChatWindow(QWidget):
         self.approval_requested.connect(self._ask_approval)
 
     # -- helpers ---------------------------------------------------------
+    @property
+    def is_local_provider(self):
+        return self.provider_box.currentIndex() == 1
+
+    def _show_row(self, widget, visible):
+        widget.setVisible(visible)
+        label = self._form.labelForField(widget)
+        if label is not None:
+            label.setVisible(visible)
+
+    def _provider_changed(self):
+        local = self.is_local_provider
+        cur = self.model.text().strip()
+        if local and cur in ("", DEFAULT_MODEL):
+            self.model.setText(DEFAULT_LOCAL_MODEL)
+        elif not local and cur in ("", DEFAULT_LOCAL_MODEL):
+            self.model.setText(DEFAULT_MODEL)
+        self._show_row(self.url, local)
+        use_env = (not local) and self.have_env_key
+        self._show_row(self.key, not use_env)
+        self._show_row(self.env_key_label, use_env)
+        self.key.setPlaceholderText(
+            "API key (optional; kept in memory only)" if local
+            else "API key (kept in memory only)")
+        self._update_banner()
+
     def _update_banner(self):
-        self.banner.setText(BANNER_EXCERPT if self.allow_excerpts.isChecked()
-                            else BANNER_SUMMARY)
+        excerpts = self.allow_excerpts.isChecked()
+        if self.is_local_provider:
+            where = (BANNER_LOCAL if is_local_url(self.url.text().strip())
+                     else BANNER_REMOTE)
+            self.banner.setText(where + (
+                " Image excerpts that you approve one by one may be sent."
+                if excerpts else ""))
+        else:
+            self.banner.setText(BANNER_EXCERPT if excerpts
+                                else BANNER_SUMMARY)
 
     def _append(self, markup):
         self.view.append(markup)
@@ -179,9 +232,14 @@ class ChatWindow(QWidget):
             self.new_conversation()
             self._append("<i>A new dataset is loaded: starting a new "
                          "conversation.</i>")
-        provider = self.provider_factory(self.key.text().strip(),
-                                         self.model.text().strip()
-                                         or DEFAULT_MODEL)
+        key = self.key.text().strip()
+        if self.is_local_provider:
+            provider = self.provider_factory(
+                key, self.model.text().strip() or DEFAULT_LOCAL_MODEL,
+                base_url=self.url.text().strip())
+        else:
+            provider = self.provider_factory(
+                key, self.model.text().strip() or DEFAULT_MODEL)
         self.session = AnalysisSession(ms, approve=self._approve_blocking)
         self.agent = Agent(self.session, provider)
         self.key.clear()                      # the SDK client holds it now

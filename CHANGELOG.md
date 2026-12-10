@@ -5,6 +5,8 @@
 ### Added / fixed (unreleased)
 - Chat agent: `top_peaks` tool (most intense mean-spectrum peaks with coverage); local / OpenAI-compatible provider (Ollama, LM Studio, vLLM, gateways), no key needed locally; privacy banner shows whether the server is local.
 - Fixed: targeted ion-image extraction failed with "int() argument must be ... not 'slice'" (PeakStore did not support slices). Regression test added.
+- `tools/audit_dataset.py`: automated audit of all headless features on your own imzML files (see `docs/audit.md`).
+- Spectrum window: resizable (splitter, scrollable controls); chat window tooltips, setup hints and connection test.
 - Spectrum window: window title "napari-MSI", card layout, no truncated buttons, cleaner plot style.
 - Metadata summary window and targeted batch ion images.
 - Spectrum/ion-image synchronization; multi-window display; selected database shown.

@@ -2,6 +2,8 @@
 import csv
 import os
 
+import pytest
+
 from msi_explorer._dbio import read_database
 
 DB_DIR = "src/msi_explorer/databases"
@@ -62,3 +64,26 @@ def test_bundled_databases_match_plain_csv_read():
         assert skipped == []
         assert len(entries) == len(plain), file
         assert entries[0][0] == plain[0][0].strip()
+
+
+def test_read_xlsx_with_stray_whitespace(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["M/Z value", "Name", "Description"])
+    ws.append([74.0247, "Glycine", "\tC2H5NO2 "])
+    ws.append([None, None, None])
+    ws.append([89.0244, "Lactate", "C3H6O3"])
+    path = tmp_path / "db.xlsx"
+    wb.save(path)
+    entries, skipped = read_database(str(path))
+    assert entries == [("74.0247", "Glycine", "C2H5NO2"),
+                       ("89.0244", "Lactate", "C3H6O3")]
+    assert skipped == []
+
+
+def test_legacy_xls_gives_clear_error(tmp_path):
+    path = tmp_path / "db.xls"
+    path.write_bytes(b"x")
+    with pytest.raises(ValueError, match="xlsx"):
+        read_database(str(path))

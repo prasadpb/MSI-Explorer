@@ -118,13 +118,14 @@ class DatabaseWindow(QWidget):
 
         self.checkboxes = []
         for file in os.listdir(self.db_directory):
-            if not file.endswith(".csv"):
+            if not file.lower().endswith((".csv", ".xlsx")):
                 continue
             print(f"found {file}")
             if f"{file}\n" in self.hidden_databases:
                 print(f"skipping {file}")
                 continue
             checkbox = QCheckBox(os.path.splitext(file)[0])
+            checkbox.file_name = file
             self.checkboxes.append(checkbox)
             new_data.layout().addWidget(checkbox)
         
@@ -144,7 +145,7 @@ class DatabaseWindow(QWidget):
             if checkbox.isChecked():
                 write_file(
                     self.hidden_databases_conf_file,
-                    f"{checkbox.text()}.csv",
+                    getattr(checkbox, "file_name", checkbox.text() + ".csv"),
                     True,
                 )
         self._read_database_files()
@@ -171,7 +172,8 @@ class DatabaseWindow(QWidget):
             for checkbox in self.checkboxes:
                 if not checkbox.isChecked():
                     continue
-                path = self.db_directory + checkbox.text() + ".csv"
+                path = self.db_directory + getattr(
+                    checkbox, "file_name", checkbox.text() + ".csv")
                 entries, skipped = read_database(path)
                 if skipped:
                     problems.append((checkbox.text(), skipped))

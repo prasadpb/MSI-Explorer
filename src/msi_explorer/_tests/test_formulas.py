@@ -46,3 +46,10 @@ def test_rules_and_limits_respected():
                               limits={"Cl": (0, 2)})
     assert "C6H5Cl" in [x[0] for x in cl]
     assert f.enumerate_formulas(1.0, 5.0) == [] or True
+
+
+def test_deuterated_formula_mass():
+    from msi_explorer._formulas import monoisotopic_mass, parse_formula
+    d = monoisotopic_mass(parse_formula("C6D1H11O6"))
+    h = monoisotopic_mass(parse_formula("C6H12O6"))
+    assert abs((d - h) - 1.0062767) < 1e-5

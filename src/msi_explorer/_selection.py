@@ -26,6 +26,8 @@ import napari
 from PIL import ImageFont, ImageDraw, Image
 
 from ._database import DatabaseWindow
+from ._adducts import NEGATIVE, POSITIVE, mz_from_neutral
+from ._online_window import OnlineSearchWindow
 from ._patterns_window import PatternsWindow
 from ._registration_window import RegistrationWindow
 from ._segmentation_window import SegmentationWindow
@@ -190,6 +192,13 @@ class SelectionWindow(QWidget):
             "Register an optical image to the MSI grid with landmarks"
         )
         btn_registration.clicked.connect(self.open_registration_window)
+        btn_online = QPushButton("Online search")
+        btn_online.setMaximumWidth(110)
+        btn_online.setToolTip(
+            "Search PubChem, ChEBI, LIPID MAPS and a local HMDB/LMDB index "
+            "for candidates of an m/z (putative annotations)"
+        )
+        btn_online.clicked.connect(self.open_online_window)
         self.label_selected_db = QLabel("none selected")
         self.label_selected_db.setMaximumWidth(260)
         self.selected_databases = []
@@ -359,6 +368,7 @@ class SelectionWindow(QWidget):
         database_frame.layout().addWidget(btn_segmentation)
         database_frame.layout().addWidget(btn_patterns)
         database_frame.layout().addWidget(btn_registration)
+        database_frame.layout().addWidget(btn_online)
 
         self.layout().addWidget(database_frame)
         self.layout().addWidget(line_3)
@@ -757,6 +767,16 @@ class SelectionWindow(QWidget):
         self.segmentation_window = SegmentationWindow(self)
         self.segmentation_window.show()
 
+    def open_online_window(self):
+        """
+        Opens an [OnlineSearchWindow] for annotating an m/z
+        """
+        if not hasattr(self, "ms_object"):
+            print("Load data first")
+            return
+        self.online_window = OnlineSearchWindow(self)
+        self.online_window.show()
+
     def open_registration_window(self):
         """
         Opens a [RegistrationWindow] for the loaded dataset
@@ -964,67 +984,11 @@ class SelectionWindow(QWidget):
         self.filter_mzs()
         
     def recalculate_masses(self, adduct:str):
-        charge = 0
-        value = 0
-        if adduct == "M + IsoProp + Na + H":
-            charge -= 1
-        adduct = adduct.split()
-        def add(a,b):
-            return a+b
-        def sub(a,b):
-            return a-b
-        f = add
-        while len(adduct) > 0:
-            times = 1
-            if adduct[0] == "+":
-                f = add
-            elif adduct[0] == "-":
-                f = sub
-            elif adduct[0][0].isdigit():
-                times = int(adduct[0][0])
-                adduct[0] = adduct[0][1:]
-            if adduct[0] == "M":
-                mass = times
-            elif adduct[0] == "H":
-                charge = f(charge,times)
-                value = f(value,times*1.007276)
-            elif adduct[0] == "Na":
-                charge = f(charge,times)
-                value = f(value,times*22.989218)
-            elif adduct[0] == "NH4":
-                charge = f(charge,times)
-                value = f(value,times*18.033823)
-            elif adduct[0] == "K":
-                charge = f(charge,times)
-                value = f(value,times*38.963158)
-            elif adduct[0] == "ACN":
-                value = f(value,times*41.026547)
-            elif adduct[0] == "CH3OH":
-                value = f(value,times*32.026213)
-            elif adduct[0] == "IsoProp":
-                value = f(value,times*60.058064)
-            elif adduct[0] == "DMSO":
-                value = f(value,times*78.013944)
-            elif adduct[0] == "H2O":
-                value = f(value,times*18.011114)
-            elif adduct[0] == "FA":
-                value = f(value,times*46.005477)
-            elif adduct[0] == "Hac":
-                value = f(value,times*60.021127)
-            elif adduct[0] == "TFA":
-                value = f(value,times*113.992862)
-            elif adduct[0] == "Cl":
-                charge = f(charge,-times)
-                value = f(value,times*34.969402)
-            elif adduct[0] == "Br":
-                charge = f(charge,-times)
-                value = f(value,times*78.918885)
-            adduct = adduct[1:]
-        
+        """Ion m/z of every database entry for the adduct (see _adducts)."""
         self.modified_metabolites = {}
         for metabolite in self.metabolites:
-            modified_metabolite = float(metabolite) * mass + value
-            modified_metabolite = str(round(modified_metabolite / abs(charge),4))
+            modified_metabolite = str(round(
+                mz_from_neutral(float(metabolite), adduct), 4))
             self.modified_metabolites[modified_metabolite] = self.metabolites[metabolite]
 
     def display_description(self, mz):
@@ -1230,57 +1194,9 @@ class SelectionWindow(QWidget):
         """
         self.combobox_adduct.clear()
         if self.combobox_charge.currentText() == "positive":
-            self.combobox_adduct.addItems([
-                "M + 3H",
-                "M + 2H + Na",
-                "M + H + 2Na",
-                "M + 3Na",
-                "M + 2H",
-                "M + H + NH4",
-                "M + H + Na",
-                "M + H + K",
-                "M + ACN + 2H",
-                "M + 2Na",
-                "M + 2ACN + 2H",
-                "M + 3ACN + 2H",
-                "M + H",
-                "M + NH4",
-                "M + Na",
-                "M + CH3OH + H",
-                "M + K",
-                "M + ACN + H",
-                "M + 2Na - H",
-                "M + IsoProp + H",
-                "M + ACN + Na",
-                "M + 2K - H",
-                "M + DMSO + H",
-                "M + 2ACN + H",
-                "M + IsoProp + Na + H",
-                "2M + H",
-                "2M + NH4",
-                "2M + Na",
-                "2M + K",
-                "2M + ACN + H",
-                "2M + ACN + Na"
-            ])
+            self.combobox_adduct.addItems(POSITIVE)
         elif self.combobox_charge.currentText() == "negative":
-            self.combobox_adduct.addItems([
-                "M - 3H",
-                "M - 2H",
-                "M - H2O - H",
-                "M - H",
-                "M + Na - 2H",
-                "M + Cl",
-                "M + K - 2H",
-                "M + FA - H",
-                "M + Hac - H",
-                "M + Br",
-                "M + TFA - H",
-                "2M - H",
-                "2M + FA - H",
-                "2M + Hac - H",
-                "3M - H"
-            ])
+            self.combobox_adduct.addItems(NEGATIVE)
         else:
             self.combobox_adduct.addItems(["exact mass"])
         

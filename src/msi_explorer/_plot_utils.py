@@ -118,6 +118,11 @@ def zoom_window(mz, width, bounds):
 
 def acquired_range(spectra):
     """(min, max) m/z over all spectra; None if there is no data."""
+    mz_flat = getattr(spectra, "mz", None)
+    if mz_flat is not None and getattr(spectra, "length", None) is not None:
+        if mz_flat.size == 0:
+            return None
+        return float(mz_flat.min()), float(mz_flat.max())
     lows = [float(np.min(s[0])) for s in spectra if len(s[0])]
     highs = [float(np.max(s[0])) for s in spectra if len(s[0])]
     if not lows:

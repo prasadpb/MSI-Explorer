@@ -9,6 +9,7 @@ dependencies:
   - python=3.9
   - pip
   - scikit-learn
+  - lxml
   - pip:
       - "napari[all]"
       - -e .

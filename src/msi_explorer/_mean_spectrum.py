@@ -1,6 +1,9 @@
 """Per-pixel mean spectrum (headless, numpy only)."""
 import numpy as np
 
+from ._peakstore import PeakStore
+from ._peakstore import mean_spectrum as _fast_mean
+
 
 def _merge(mz_a, sum_a, mz_b, sum_b):
     """Merge two (mz, sum) pairs on identical m/z keys."""
@@ -43,6 +46,13 @@ def mean_spectrum(spectra, indices=None, decimals=4, chunk=256):
     ValueError
         if no pixel is selected
     """
+    if isinstance(spectra, PeakStore):
+        try:
+            return _fast_mean(spectra, indices, decimals)
+        except ValueError as exc:
+            if "ROI is empty" in str(exc):
+                raise
+            # range too wide for the fast path: use the generic loop below
     idx = list(range(len(spectra))) if indices is None else list(indices)
     n = len(idx)
     if n == 0:

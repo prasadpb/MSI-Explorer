@@ -25,6 +25,8 @@ from pyimzml.ImzMLParser import ImzMLParser, getionimage, _bisect_spectrum
 import time
 from numba import jit
 from ._plot_utils import acquired_range, spectrum_type_from_metadata
+from ._peakstore import (BulkReadUnsupported, PeakStore, normalized,
+                         store_from_parser, window_sums)
 
 class Maldi_MS():
     """
@@ -107,18 +109,23 @@ class Maldi_MS():
 
         parser = ImzMLParser(filename)
         self.p = parser
-        self.spectra = []           # empty list
-        self.new_spectra = []
-        self.coordinates = []
+        self.new_spectra = []       # processed copy (empty = not processed)
+        self._denoised = None       # result of noise reduction (pipeline base)
+        self.coordinates = [tuple(c) for c in parser.coordinates]
         self.is_norm = False
         self.is_centroid = False
         self.norm_type = 'original' # Lennart
         self.n_unnormalizable = 0   # spectra left at zero by normalize()
+        self._xyz = None
 
-        for i, (x, y, z) in enumerate(parser.coordinates):
-            mz, intensities = parser.getspectrum(i)
-            self.spectra.append([mz, intensities])      # list of sublists
-            self.coordinates.append((x, y, z))          # list of tuples
+        try:                        # one sequential pass over the .ibd file
+            self.spectra = store_from_parser(parser)
+        except BulkReadUnsupported as exc:      # unusual layout: slow path
+            warnings.warn(f"bulk read not possible ({exc}); reading "
+                          "spectrum by spectrum", RuntimeWarning)
+            self.spectra = PeakStore.from_spectra(
+                [list(parser.getspectrum(i))
+                 for i in range(len(self.coordinates))])
 
         self.metadata = parser.metadata.pretty()        # nested dictionary
         self.declared_type = spectrum_type_from_metadata(self.metadata)
@@ -210,6 +217,10 @@ class Maldi_MS():
         i = self.check_i(i)
         return self.coordinates[i]
 
+    def _active(self):
+        """store of the spectra currently in use (processed if any)"""
+        return self.new_spectra if len(self.new_spectra) else self.spectra
+
     def get_spectrum(self, i: int):
         """
         get a list with m/z and intensities for spectrum[i]
@@ -222,31 +233,22 @@ class Maldi_MS():
         Returns
         -------
         list
-            A list of two ndarrays: m/z and intensities for spectrum[i]
+            A list of two ndarrays (views): m/z and intensities
         """
 
         i = self.check_i(i)
-
-        if self.is_norm or self.is_centroid:
-            return self.new_spectra[i]
-        else:
-            return self.spectra[i]
+        return self._active()[i]
 
     def get_all_spectra(self):
         """
-        get a list of sublists with all spectra
+        get all spectra currently in use (processed if any)
 
         Returns
         -------
-        list
-            A list of sublists
+        PeakStore
+            list-like; ``store[i]`` is ``[mz, intensities]`` (views)
         """
-
-        # (17.05.2023)
-        if self.is_norm or self.is_centroid:
-            return self.new_spectra
-        else:
-            return self.spectra
+        return self._active()
 
     def plot_spectrum(self, i: int = 0, fmt: str = '-'):
         """
@@ -277,31 +279,57 @@ class Maldi_MS():
         ax.set(xlabel = 'm/z', ylabel = 'Intensity', title = title1)
         plt.show()
 
+    def _pixel_arrays(self):
+        if self._xyz is None:
+            c = np.asarray(self.coordinates, dtype=np.int64).reshape(-1, 3)
+            self._xyz = (c[:, 0], c[:, 1], c[:, 2])
+        return self._xyz
+
     def get_ion_image(self, mz: float, tol: float = 0.1):
         """
         get a 2D numpy.ndarray with a single ion image at m/z +/- tol
+
+        All peaks with mz - tol <= m/z <= mz + tol are summed, on the
+        spectra currently in use (raw, or after pre-processing).
 
         Parameters
         ----------
         mz : float
             m/z value
         tol : float
-            tolerance of the m/z value
+            tolerance of the m/z value (Da)
 
         Returns
         -------
         numpy.ndarray
-            2D ndarray with an single ion image at given m/z +/- tol
+            2D ndarray (y, x) with an single ion image at given m/z +/- tol
         """
-
-        # (10.02.2023)
+        tol = abs(tol)
         try:
-            if self.is_norm or self.is_centroid:
-                return self.getionimage_new(self.p, mz, tol)
-            else:
-                return getionimage(self.p, mz, tol)
+            store = self._active()
+            if not store.is_sorted:         # unusual data: slow reference
+                return self._ion_image_loop(mz, tol)
+            xs, ys, zs = self._pixel_arrays()
+            im = np.zeros((self.p.imzmldict["max count of pixels y"],
+                           self.p.imzmldict["max count of pixels x"]))
+            sums = window_sums(store, [mz - tol], [mz + tol])[0]
+            ok = zs == 1
+            im[ys[ok] - 1, xs[ok] - 1] = sums[ok]
+            return im
         except IndexError as exc:
             raise RuntimeError("Error: metadata is incorrect") from exc
+
+    def _ion_image_loop(self, mz, tol):
+        """reference implementation (per-pixel Python loop)"""
+        im = np.zeros((self.p.imzmldict["max count of pixels y"],
+                       self.p.imzmldict["max count of pixels x"]))
+        for i, (x, y, z_) in enumerate(self.coordinates):
+            if z_ == 1:
+                mzs, ints = map(np.asarray, self._active()[i])
+                lo = np.searchsorted(mzs, mz - tol, side="left")
+                hi = np.searchsorted(mzs, mz + tol, side="right")
+                im[y - 1, x - 1] = ints[lo:hi].sum()
+        return im
 
     def plot_ion_image(self, image, mz: float):
         """
@@ -378,110 +406,63 @@ class Maldi_MS():
                 meta['scan_settings']['scansettings1']['pixel size (x)']
             d['pixel size y'] = \
                 meta['scan_settings']['scansettings1']['pixel size y']
-            print("case 1!")
         elif 'scanSettings0' in meta['scan_settings'].keys():
             d['pixel size x'] = \
                 meta['scan_settings']['scanSettings0']['pixel size (x)']
             d['pixel size y'] = \
                 meta['scan_settings']['scanSettings0']['pixel size y']
-            print("case 2!")
         elif 'scan1' in meta['scan_settings'].keys():
             d['pixel size x'] = \
                 meta['scan_settings']['scan1']['pixel size (x)']
             d['pixel size y'] = \
                 meta['scan_settings']['scan1']['pixel size (x)']
-            print("case 3!")
         elif 'scansetting1' in meta['scan_settings'].keys():
             d['pixel size x'] = \
                 meta['scan_settings']['scansetting1']['pixel size (x)']
             d['pixel size y'] = \
                 meta['scan_settings']['scansetting1']['pixel size y']
-            print("case 4!")
 
         return d
 
+    def reset_preprocessing(self):
+        """discard noise reduction / normalization / hotspot removal; the
+        spectra currently in use are the (centroided) acquired data again"""
+        self.new_spectra = []
+        self._denoised = None
+        self.is_norm = False
+        self.norm_type = 'original'
+        self.n_unnormalizable = 0
+
     def normalize(self, norm: str, mz0: float = 121.0444, tol: float = 0.003):
         """
-        normalization of the spectra
+        normalization of the spectra (starts from the noise-reduced data if
+        noise_reduction() was run since reset_preprocessing(), else from the
+        acquired data; earlier normalization/hotspot removal is discarded)
 
         Parameters
         ----------
         norm : string
-            'original', 'tic', 'rms', 'median' or 'peak'
+            'original', 'tic' (mean of the non-zero intensities), 'rms',
+            'median' (both of the non-zero intensities) or 'peak'
+            (100 / maximum within mz0 +/- tol)
         mz0 : float
             m/z value of the reference peak in Da
         tol : float
             tolerance of the m/z value in Da
         """
-        # (18.07.2023)
-        self.new_spectra = []
+        base = self._denoised if self._denoised is not None else self.spectra
         self.n_unnormalizable = 0
-        self.norm_type = norm       # Lennart
-        if norm == 'original':      # Lennart
+        self.norm_type = norm
+        if norm == 'original':
             self.is_norm = False
-        elif norm == 'tic':               # Total ion current = Mean
-            for spectrum in self.spectra:
-                mz = spectrum[0]
-                intensities = np.copy(spectrum[1])
-
-                filter = intensities != 0.0
-                intensities2 = intensities[filter]
-                tic = np.mean(intensities2) if intensities2.size else 0.0
-
-                intensities = self._scale(intensities, tic)
-                self.new_spectra.append([mz, intensities])
+            self.new_spectra = self._denoised if self._denoised is not None \
+                else []
+        else:
+            self.new_spectra, self.n_unnormalizable = normalized(
+                base, norm, mz0, tol)
             self.is_norm = True
-        elif norm == 'rms':               # Root mean square = Vector norm
-            for spectrum in self.spectra:
-                mz = spectrum[0]
-                intensities = np.copy(spectrum[1])
-
-                filter = intensities != 0.0
-                intensities2 = intensities[filter]
-                square1 = np.square(intensities2)
-                mean1 = np.mean(square1) if intensities2.size else 0.0
-                rms = np.sqrt(mean1) if intensities2.size else 0.0
-
-                intensities = self._scale(intensities, rms)
-                self.new_spectra.append([mz, intensities])
-            self.is_norm = True
-        elif norm == 'median':
-            for spectrum in self.spectra:
-                mz = spectrum[0]
-                intensities = np.copy(spectrum[1])
-
-                filter = intensities != 0.0
-                intensities2 = intensities[filter]
-                median1 = np.median(intensities2) if intensities2.size else 0.0
-
-                intensities = self._scale(intensities, median1)
-                self.new_spectra.append([mz, intensities])
-            self.is_norm = True
-        elif norm == 'peak':
-            for spectrum in self.spectra:
-                mz = spectrum[0]
-                intensities = np.copy(spectrum[1])
-
-                # First step: define an interval on the abscissa
-                filter1 = mz >= (mz0 - tol)
-                filter2 = mz <= (mz0 + tol)
-                filter3 = np.logical_and(filter1, filter2)
-
-                # Second step: calculate a factor for normalization
-                if np.any(filter3):         # peak found
-                    maximum = intensities[filter3].max()
-                    if maximum > 0.0:
-                        factor = 100.0 / maximum
-                    else:                   # only zeros found
-                        factor = 0.0
-                else:                       # nothing found
-                    factor = 0.0
-
-                # Third step: normalize the spectrum
-                intensities *= factor
-                self.new_spectra.append([mz, intensities])
-            self.is_norm = True
-            self.norm_type += f" {mz0}"
+            if norm == 'peak':
+                self.norm_type += f" {mz0}"
         if self.n_unnormalizable:
             warnings.warn(
                 f"{self.n_unnormalizable} of {len(self.spectra)} spectra "
@@ -490,150 +471,70 @@ class Maldi_MS():
                 RuntimeWarning,
             )
 
-    def _scale(self, intensities, divisor):
-        """
-        divide intensities by divisor; an empty or all-zero spectrum
-        (non-finite or non-positive divisor) is set to zero and counted
-        in self.n_unnormalizable instead of becoming NaN/inf
-        """
-        if np.isfinite(divisor) and divisor > 0.0:
-            return intensities / divisor
-        self.n_unnormalizable += 1
-        return np.zeros_like(intensities)
+
 
     def getionimage_new(self, p, mz_value, tol=0.1, z=1, reduce_func=sum):
-        """
-        Reference: https://github.com/alexandrovteam/pyimzML
+        """kept for compatibility; see get_ion_image"""
+        return self.get_ion_image(mz_value, tol)
 
-        Get an image representation of the intensity distribution
-        of the ion with specified m/z value.
-
-        By default, the intensity values within the tolerance region are summed.
-
-        :param p:
-            the ImzMLParser (or anything else with similar attributes) for the desired dataset
-        :param mz_value:
-            m/z value for which the ion image shall be returned
-        :param tol:
-            Absolute tolerance for the m/z value, such that all ions with values
-            mz_value-|tol| <= x <= mz_value+|tol| are included. Defaults to 0.1
-        :param z:
-            z Value if spectrogram is 3-dimensional.
-        :param reduce_func:
-            the bahaviour for reducing the intensities between mz_value-|tol| and mz_value+|tol| to a single value. Must
-            be a function that takes a sequence as input and outputs a number. By default, the values are summed.
-
-        :return:
-            numpy matrix with each element representing the ion intensity in this
-            pixel. Can be easily plotted with matplotlib
-        """
-        tol = abs(tol)
-        im = np.zeros((self.p.imzmldict["max count of pixels y"], \
-            self.p.imzmldict["max count of pixels x"]))
-        for i, (x, y, z_) in enumerate(self.p.coordinates):
-            if z_ == 0:
-                UserWarning("z coordinate = 0 present, if you're getting blank images set getionimage(.., .., z=0)")
-            if z_ == z:
-                mzs, ints = map(lambda x: np.asarray(x), self.get_spectrum(i))
-                min_i, max_i = _bisect_spectrum(mzs, mz_value, tol)
-                im[y - 1, x - 1] = reduce_func(ints[min_i:max_i+1])
-        return im
-
-    def get_percentile(self, percentage: float):
+    def get_percentile(self, percentage: float, store=None):
         """
         calculate the percentile of the intensities for a given percentage
 
         Parameters
         ----------
         percentage : float or list of floats
-            percentage for the percentilwe to compute
+            percentage for the percentile to compute
+        store : PeakStore, optional
+            spectra to use (default: the spectra currently in use)
 
         Returns
         -------
         percentile : float or list of floats
-            calculated percentile of the intensities
+            calculated percentile of the intensities (zeros excluded unless
+            the data are centroided)
         """
-
-        # (06.02.2024)
-        if self.is_norm or self.is_centroid:
-            spectra = self.new_spectra
-        else:
-            spectra = self.spectra
-
-        intensities = [ d[1] for d in spectra ]
-        all_intensities = np.concatenate(intensities)
-
-        # Remove the zeros from the intensities
+        store = self._active() if store is None else store
+        all_intensities = store.inten
         if not self.is_centroid:
-            mask = all_intensities != 0
-            all_intensities = all_intensities[mask]
-
-        percentile1 = np.percentile(all_intensities, percentage)
-        return percentile1
+            all_intensities = all_intensities[all_intensities != 0]
+        return np.percentile(all_intensities, percentage)
 
     def noise_reduction(self, percentage: float = 0.01):
         """
-        remove small peaks < limit
+        set peaks below the given percentile of the acquired data to zero
+
+        Starts from the acquired (centroided) spectra every time, so
+        repeating it does not accumulate. Run normalize() afterwards.
 
         Parameters
         ----------
         percentage : float
-            percentage for the calculation of the percentile
+            percentage for the calculation of the percentile (non-zero
+            intensities)
         """
-
-        # (31.08.2023, neu 23.02.2024)
-        if self.is_norm or self.is_centroid:
-            spectra = self.new_spectra
-        else:
-            spectra = self.spectra
-
-        limit = self.get_percentile(percentage)
+        limit = self.get_percentile(percentage, store=self.spectra)
         print('Noise reduction: limit =', limit)
-
-        n = len(spectra)
-        for i in range(n):
-            intens0 = spectra[i][1]
-            intensities = np.copy(intens0)
-
-            # search for peaks < limit
-            filter1 = intensities != 0.0
-            filter2 = intensities < limit
-            filter3 = np.logical_and(filter1, filter2)
-            intensities[filter3] = 0.0
-            spectra[i][1] = intensities
+        inten = self.spectra.inten
+        out = np.where((inten != 0) & (inten < limit), 0, inten)
+        self._denoised = self.spectra.with_intensities(
+            out.astype(inten.dtype, copy=False))
+        self.new_spectra = self._denoised
+        self.is_norm = False
+        self.norm_type = 'original'
 
     def remove_hotspots(self, percentage: float = 99.0):
         """
         cut all peaks with an intensity greater than the n% percentile
+        (applied to the spectra currently in use)
         """
-
-        # (14.02.2024)
-        if self.is_norm or self.is_centroid:
-            spectra = self.new_spectra
-        else:
-            spectra = self.spectra
-
-        limit = self.get_percentile(percentage)
+        store = self._active()
+        limit = self.get_percentile(percentage, store=store)
         print('Hotspot removal: limit =', limit)
-
-        n = len(spectra)
-        for i in range(n):
-            intens0 = spectra[i][1]
-            intensities = np.copy(intens0)
-
-            # search for hotspots
-            filter = intensities > limit
-            intensities[filter] = limit
-            spectra[i][1] = intensities
-
-        """
-        intensities = [ d[1] for d in spectra ]
-        all_intensities = np.concatenate(intensities)
-        plt.hist(all_intensities, bins=24, log=True)
-        plt.title('Histogram')
-        plt.xlabel('Intensities')
-        plt.ylabel('Frequency')
-        """
+        inten = store.inten
+        out = np.where(inten > limit, limit, inten)
+        self.new_spectra = store.with_intensities(
+            out.astype(inten.dtype, copy=False))
 
     def check_centroid(self):
         """
@@ -667,19 +568,17 @@ class Maldi_MS():
 
     def centroid_data(self):
         """
-        calculation of centroid data
+        calculation of centroid data; replaces the acquired spectra (and
+        discards any pre-processing: run Execute again afterwards)
         """
 
         # (26.09.2023)
         start_time1 = time.time()       # start time
 
-        if self.is_norm:
-            old_spectra = copy.deepcopy(self.new_spectra)
-        else:
-            old_spectra = self.spectra
-
-        self.new_spectra = []
-        for i, [mz, intensities] in enumerate(old_spectra):
+        centroided = []
+        for mz, intensities in self._active():
+            mz = np.asarray(mz)
+            intensities = np.asarray(intensities)
             mask = intensities != 0     # search for values not equal to zero
             mask = mask.astype(int)     # convert bool to 1 and 0
             diff = np.diff(mask)
@@ -692,15 +591,17 @@ class Maldi_MS():
             if mask[-1]:
                 n = len(mz)
                 end_indices = np.append(end_indices, n-1)
-                
+
             quadrature = integrate.cumulative_trapezoid(intensities, x=mz, \
                 initial=0.0)
             # indeterminate integral across the spectrum
-            centroid_spectrum = centroid_numba(mz, intensities, quadrature, \
-                start_indices, end_indices)
-            self.new_spectra.append(centroid_spectrum)
+            centroided.append(centroid_numba(mz, intensities, quadrature, \
+                start_indices, end_indices))
 
+        self.spectra = PeakStore.from_spectra(centroided)
+        self.reset_preprocessing()
         self.is_centroid = True
+        self.mz_range = acquired_range(self.spectra)
         stop_time1 = time.time()         # stop time
         print('Calculating centroid data. Run time = %g seconds for %d spectra' \
             % (stop_time1 - start_time1, self.num_spectra))

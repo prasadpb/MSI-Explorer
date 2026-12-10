@@ -34,6 +34,16 @@ Automated tests run headless: `QT_API=pyqt6 QT_QPA_PLATFORM=offscreen pytest src
 | Ranking (total, coverage) reproducible; table lists adduct and tolerance | A |
 | Open: TIC normalization currently divides by the mean of nonzero intensities (not the sum); documented, not changed | O |
 
+### 1.2b Performance engine (flat spectra store)
+| Criterion | Tier |
+|---|---|
+| Loader reproduces every spectrum of pyimzML `getspectrum` exactly (processed/continuous, float32/float64) | A |
+| Ion images equal pyimzML `getionimage`; targeted images, binning and mean/ROI mean equal the list-based reference implementations | A |
+| Normalization (TIC, RMS, median, peak), noise reduction and hotspot removal equal hand-computed references; repeating noise reduction does not accumulate; acquired data are never modified | A |
+| Benchmark on synthetic data (`tools/benchmark_performance.py`, results in `docs/performance.md`) | A |
+| Timing and memory on a real >2 GB dataset on the user's Windows machine; ion image identical to the previous version | U |
+| Open: float32 data are processed as float32 (differences from float64 in the last digits); datasets larger than RAM are not supported | O |
+
 ### 1.3 Segmentation (PCA+k-means, spatially aware Ward, NMF)
 | Criterion | Tier |
 |---|---|

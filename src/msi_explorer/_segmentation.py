@@ -27,6 +27,7 @@ import numpy as np
 from scipy import sparse
 from scipy.sparse import csgraph
 
+from ._peakstore import PeakStore, bin_sparse
 from ._plot_utils import ppm_to_da  # noqa: F401  (re-exported for callers)
 
 logger = logging.getLogger(__name__)
@@ -91,6 +92,8 @@ def bin_spectra(spectra, edges):
     scipy.sparse.csr_matrix, shape (n_spectra, n_bins), float64
         intensities outside the edges are ignored
     """
+    if isinstance(spectra, PeakStore) and spectra.is_sorted:
+        return bin_sparse(spectra, edges)
     nb = len(edges) - 1
     rows, cols, vals = [], [], []
     for r, (mz, inten) in enumerate(spectra):

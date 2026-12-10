@@ -89,7 +89,7 @@ class MSI_Explorer(QWidget):
         self.label_reference = QLabel("Reference:")
 
         # Buttons
-        btn_load_imzml = QPushButton("Load imzML")
+        self.btn_load_imzml = btn_load_imzml = QPushButton("Load imzML")
         btn_load_imzml.setStyleSheet('''
                                      QPushButton {
                                          font-size: 20px;
@@ -201,44 +201,88 @@ class MSI_Explorer(QWidget):
         self.metadata_window.show()
 
     # opens imzml file
+    def _run_background(self, func, on_done, on_error, label):
+        """Run func() in a worker thread; the window stays responsive.
+
+        on_done(result) / on_error(exception) run in the GUI thread.
+        """
+        from napari.qt.threading import thread_worker
+
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        self.btn_load_imzml.setEnabled(False)
+        self.btn_load_imzml.setText(label)
+        self.btn_execute_preprocessing.setEnabled(False)
+
+        def finish():
+            QApplication.restoreOverrideCursor()
+            self.btn_load_imzml.setText("Load imzML")
+            self.btn_load_imzml.setEnabled(True)
+            self.btn_execute_preprocessing.setEnabled(
+                getattr(self, "ms_object", None) is not None)
+
+        def done(result):
+            finish()
+            on_done(result)
+
+        def failed(exc):
+            finish()
+            on_error(exc)
+
+        worker = thread_worker(func, ignore_errors=True)()
+        worker.returned.connect(done)
+        worker.errored.connect(failed)
+        self._worker = worker          # keep a reference while it runs
+        worker.start()
+
     def _open_file(self):
         """
         Opens dialog for user to choose a file, passes data to selection_window
+        (the file is read in a background thread)
         """
         filepath = open_dialog(self, "*.imzML *.imzml")
-        QApplication.setOverrideCursor(Qt.WaitCursor)
         file_reader = napari_get_reader(filepath)
+        if file_reader is None:
+            return
 
-        try:
+        def work():
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
-                self.ms_object = file_reader(filepath)
-        except TypeError:
-            QApplication.restoreOverrideCursor()
+                return file_reader(filepath)
+
+        self._run_background(work, self._file_loaded, self._file_load_failed,
+                             "Loading ...")
+
+    def _file_load_failed(self, exc):
+        if isinstance(exc, TypeError):
             return
-        except UnboundLocalError:
-            msg = QMessageBox()
-            msg.setWindowTitle("Error")
+        msg = QMessageBox()
+        msg.setWindowTitle("Error")
+        if isinstance(exc, UnboundLocalError):
             msg.setText(".ibd file not found in same directory")
-            QApplication.restoreOverrideCursor()
-            msg.exec()
-            return
-        
+        else:
+            msg.setText(f"The file could not be loaded: {exc}")
+        msg.exec()
+
+    def _file_loaded(self, ms_object):
+        self.ms_object = ms_object
+
         # check if data is in centroid mode
         if not self.ms_object.check_centroid():
-            QApplication.restoreOverrideCursor()
             msg = QMessageBox()
             msg.setWindowTitle("Profile detected")
             msg.setText("It appears the data is stored in profile mode. " + \
             "Do you want to convert it to centroid mode now?")
             msg.addButton(QMessageBox.Yes)
             msg.addButton(QMessageBox.No)
-            if msg.exec() == 16384:
-                self.ms_object.centroid_data()
-                
-            #16384 for yes, 65536 for no
-            
+            if msg.exec() == 16384:         # 16384 for yes, 65536 for no
+                self._run_background(
+                    self.ms_object.centroid_data,
+                    lambda _: self._finish_load(),
+                    self._file_load_failed, "Centroiding ...")
+                return
+        self._finish_load()
 
+    def _finish_load(self):
         # Take spectrum from the center as a default spectrum
         x = int(self.ms_object.get_metadata()["max count x"] / 2)
         y = int(self.ms_object.get_metadata()["max count y"] / 2)
@@ -274,10 +318,11 @@ class MSI_Explorer(QWidget):
         self.selection_window.btn_true_mean_spectrum.setEnabled(True)
         self.selection_window.btn_export_spectrum_data.setEnabled(True)
         self.selection_window.btn_export_spectrum_plot.setEnabled(True)
-        QApplication.restoreOverrideCursor()
+        self.btn_execute_preprocessing.setEnabled(True)
 
     def preprocess(self):
         QApplication.setOverrideCursor(Qt.WaitCursor)
+        self.ms_object.reset_preprocessing()
         if self.checkbox_noise_reduction.isChecked():
             try:
                 filter_limit = float(self.lineedit_noise_reduction.text())
@@ -285,12 +330,14 @@ class MSI_Explorer(QWidget):
                 msg = QMessageBox()
                 msg.setWindowTitle("Error")
                 msg.setText("Noise reduction value is not a number")
+                QApplication.restoreOverrideCursor()
                 msg.exec()
                 return
             if filter_limit < 0 or filter_limit > 100:
                 msg = QMessageBox()
                 msg.setWindowTitle("Error")
                 msg.setText("Noise reduction value must be between 0 and 100")
+                QApplication.restoreOverrideCursor()
                 msg.exec()
                 return
             self.ms_object.noise_reduction(filter_limit)
@@ -307,12 +354,14 @@ class MSI_Explorer(QWidget):
                 msg = QMessageBox()
                 msg.setWindowTitle("Error")
                 msg.setText("Hotspot removal value is not a number")
+                QApplication.restoreOverrideCursor()
                 msg.exec()
                 return
             if filter_limit < 0 or filter_limit > 100:
                 msg = QMessageBox()
                 msg.setWindowTitle("Error")
                 msg.setText("Hotspot removal value must be between 0 and 100")
+                QApplication.restoreOverrideCursor()
                 msg.exec()
                 return
             self.ms_object.remove_hotspots(filter_limit)

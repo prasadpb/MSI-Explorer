@@ -2,6 +2,7 @@
 import numpy as np
 
 from ._plot_utils import ppm_to_da
+from ._peakstore import PeakStore, ion_images
 
 
 def batch_ion_images(spectra, coordinates, targets_mz, tol, unit="Da",
@@ -34,6 +35,8 @@ def batch_ion_images(spectra, coordinates, targets_mz, tol, unit="Da",
         tols = np.array([ppm_to_da(t, tol) for t in targets])
     else:
         tols = np.full(len(targets), abs(float(tol)))
+    if isinstance(spectra, PeakStore) and spectra.is_sorted:
+        return ion_images(spectra, coordinates, targets, tols, shape)
     xs = np.array([c[0] for c in coordinates])
     ys = np.array([c[1] for c in coordinates])
     ny, nx = shape if shape is not None else (int(ys.max()), int(xs.max()))

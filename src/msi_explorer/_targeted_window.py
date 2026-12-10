@@ -226,11 +226,14 @@ class TargetedWindow(QWidget):
         factor = max(int(math.sqrt(5000000 / stack[0].size)), 1)
         sel.SCALE_FACTOR = factor  # keeps cursor -> spectrum mapping valid
         scale = (factor, factor)
+        # pixel centres line up with the upscaled ion images of display_image
+        shift = (factor - 1) / 2.0
+        translate = (shift, shift)
         if self.output.currentText() == "One layer per ion":
             for i, image in enumerate(stack):
                 viewer.add_image(
                     image, name=self._label(i), colormap="inferno",
-                    scale=scale, visible=(i == 0),
+                    scale=scale, translate=translate, visible=(i == 0),
                     metadata={"mz": self.rows[i]["m/z"]},
                 )
             return
@@ -238,7 +241,7 @@ class TargetedWindow(QWidget):
             viewer.layers.remove(old)
         layer = viewer.add_image(
             stack, name="Targeted ions", colormap="inferno",
-            scale=(1,) + scale,
+            scale=(1,) + scale, translate=(0,) + translate,
             metadata={"mz_list": [r["m/z"] for r in self.rows]},
         )
 

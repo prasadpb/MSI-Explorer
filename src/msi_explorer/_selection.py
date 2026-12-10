@@ -27,6 +27,7 @@ from PIL import ImageFont, ImageDraw, Image
 
 from ._database import DatabaseWindow
 from ._patterns_window import PatternsWindow
+from ._registration_window import RegistrationWindow
 from ._segmentation_window import SegmentationWindow
 from ._targeted_window import TargetedWindow
 from ._plot_utils import (
@@ -183,6 +184,12 @@ class SelectionWindow(QWidget):
             "peripheral, ...) and group co-localizing ions"
         )
         btn_patterns.clicked.connect(self.open_patterns_window)
+        btn_registration = QPushButton("Registration")
+        btn_registration.setMaximumWidth(110)
+        btn_registration.setToolTip(
+            "Register an optical image to the MSI grid with landmarks"
+        )
+        btn_registration.clicked.connect(self.open_registration_window)
         self.label_selected_db = QLabel("none selected")
         self.label_selected_db.setMaximumWidth(260)
         self.selected_databases = []
@@ -351,6 +358,7 @@ class SelectionWindow(QWidget):
         database_frame.layout().addWidget(btn_targeted)
         database_frame.layout().addWidget(btn_segmentation)
         database_frame.layout().addWidget(btn_patterns)
+        database_frame.layout().addWidget(btn_registration)
 
         self.layout().addWidget(database_frame)
         self.layout().addWidget(line_3)
@@ -748,6 +756,16 @@ class SelectionWindow(QWidget):
             return
         self.segmentation_window = SegmentationWindow(self)
         self.segmentation_window.show()
+
+    def open_registration_window(self):
+        """
+        Opens a [RegistrationWindow] for the loaded dataset
+        """
+        if not hasattr(self, "ms_object"):
+            print("Load data first")
+            return
+        self.registration_window = RegistrationWindow(self)
+        self.registration_window.show()
 
     def open_patterns_window(self):
         """

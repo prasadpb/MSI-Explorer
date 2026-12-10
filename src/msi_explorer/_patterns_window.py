@@ -334,7 +334,8 @@ class PatternsWindow(QWidget):
                     comp = np.maximum(comp, img / top)
             viewer.add_image(
                 comp, name=f"Pattern: {cls} (n={len(members)})",
-                colormap="magma", scale=(factor, factor), visible=False,
+                colormap="magma", scale=(factor, factor),
+                translate=((factor - 1) / 2.0,) * 2, visible=False,
                 metadata={"pattern": cls, "ions": [self.result.names[i]
                                                    for i in members]},
             )

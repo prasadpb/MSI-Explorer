@@ -36,6 +36,7 @@ Headless tests (no display needed): `pytest src/msi_explorer/_tests/test_maldi_m
 - **Extract targeted images**: ion images for all ions of the selected database(s).
 - **Segmentation**: PCA + k-means, spatially-aware Ward, NMF (descriptive; k is your choice).
 - **Spatial patterns**: rule-based pattern classes (hot-spot, gradient, peripheral, central, segment-specific, diffuse, noise-like) with editable thresholds, data-driven ion groups, and co-localization (Pearson/Spearman, no p-values, trend-corrected r reported). Classes are descriptive, not biological conclusions. Results go to per-class napari layers and a sortable table (CSV/npz export).
+- **Registration**: landmark-based registration (affine or similarity) of an optical image (PNG/JPG/TIFF) to the MSI grid, with fit residuals and leave-one-out error in MSI pixels and um; overlay in napari, optical regions mapped to the MSI ROI (feeds *Mean spectrum of ROI*), and overlay export at optical resolution (display only). The registration is saved as JSON.
 
 ## Installation
 

@@ -261,10 +261,13 @@ class SegmentationWindow(QWidget):
             int(math.sqrt(5000000 / result.labels.size)), 1)
         sel.SCALE_FACTOR = factor  # keeps cursor -> spectrum mapping valid
         scale = (factor, factor)
+        shift = (factor - 1) / 2.0  # align with upscaled ion images
+        translate = (shift, shift)
         name = f"Segments: {meta['method_label']} k={meta['k']}"
         for old in [l for l in viewer.layers if l.name == name]:
             viewer.layers.remove(old)
         viewer.add_labels(result.labels, name=name, scale=scale,
+                          translate=translate,
                           metadata={"segmentation": meta})
         map_name = ("NMF components" if meta["method"] == "nmf"
                     else "PC scores") + f" ({meta['method_label']})"
@@ -272,7 +275,8 @@ class SegmentationWindow(QWidget):
             viewer.layers.remove(old)
         maps = np.nan_to_num(result.maps, nan=0.0)
         viewer.add_image(maps, name=map_name, colormap="viridis",
-                         scale=(1,) + scale, visible=False)
+                         scale=(1,) + scale, translate=(0,) + translate,
+                         visible=False)
 
     # ------------------------------------------------------------------
     def save_labels(self):

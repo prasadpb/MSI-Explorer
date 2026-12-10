@@ -4,15 +4,30 @@ An optional assistant that runs the plug-in's analyses from plain-language reque
 
 ## Set-up
 
-1. `pip install "msi-explorer[llm]"` (installs the `anthropic` package; or `pip install anthropic`).
+Choose a **Provider** in the window:
+
+* **Anthropic API** (below), or
+* **Local / OpenAI-compatible server (Ollama)** - no key, nothing leaves your computer. See "Local model (Ollama)" below.
+
+### Anthropic API
+
+1. `pip install "msi-explorer[llm]"` (installs the `anthropic` package; or `pip install anthropic`). Install it inside the `msi-explorer` conda environment.
 2. Provide an API key from your own Anthropic account: set the `ANTHROPIC_API_KEY` environment variable before starting, or type the key into the chat window (kept in memory only, never written to disk, logs or exports).
 3. Load a dataset, then click **Chat agent**.
 
 The model name is editable in the window (default `claude-sonnet-5-5`); change it if that model is retired.
 
+### Local model (Ollama)
+
+1. Install Ollama (ollama.com) and pull a model that supports tool calling, e.g. `ollama pull qwen2.5:14b` (also Llama 3.1+, Mistral). Larger models choose parameters and read results more reliably; small ones over-interpret more, so read the tool lines.
+2. The agent's instructions plus tool definitions take about 3,000 tokens. Ollama's default context may be too small and silently truncate them: start it with a larger context, e.g. set the environment variable `OLLAMA_CONTEXT_LENGTH=16384` before starting Ollama.
+3. In the chat window choose *Local / OpenAI-compatible server*, keep `http://localhost:11434/v1`, enter the model name (as in `ollama list`), leave the key empty.
+
+The same option works for LM Studio, vLLM or an institutional gateway (enter its `/v1` address and, if needed, a key). The banner states whether the server is on this computer; for any other address it warns that summaries leave your machine. Tool calling quality of local models is untested by the developers: check every number against the tool lines, as with any provider.
+
 ## What it can do
 
-Read-only analysis through these tools: dataset summary and processing state; summary statistics of an ion image; targeted extraction of up to 200 ions; segmentation (PCA+k-means, spatially-aware Ward, NMF) and a k scan; spatial-pattern classification and co-localization of extracted ions; annotation of an m/z against ChEBI, LIPID MAPS, PubChem and your local HMDB/LMDB index; listing and describing stored results.
+Read-only analysis through these tools: dataset summary and processing state; the most intense peaks of the mean spectrum (`top_peaks`, ranked by mean intensity - not tissue-specific, often matrix or background); summary statistics of an ion image; targeted extraction of up to 200 ions; segmentation (PCA+k-means, spatially-aware Ward, NMF) and a k scan; spatial-pattern classification and co-localization of extracted ions; annotation of an m/z against ChEBI, LIPID MAPS, PubChem and your local HMDB/LMDB index; listing and describing stored results.
 
 Examples: "summarize the dataset"; "extract 328.9 and 385.1 with 5 ppm and describe their spatial patterns"; "segment into 4 clusters with seed 0 and list the marker m/z"; "which ions co-localize with 385.1?".
 

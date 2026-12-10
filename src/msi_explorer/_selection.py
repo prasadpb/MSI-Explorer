@@ -14,6 +14,7 @@ from qtpy.QtWidgets import (
     QLineEdit,
     QSizePolicy,
     QGridLayout,
+    QFrame,
 )
 
 from matplotlib.figure import Figure
@@ -42,6 +43,67 @@ from ._plot_utils import (
     zoom_limits,
     zoom_window,
 )
+
+WINDOW_TITLE = "napari-MSI"
+ACCENT = "#2f6fed"
+STYLE = """
+QWidget#msi_window { background: #f4f5f8; }
+QWidget#msi_window QLabel { color: #2b2f36; }
+QLabel#msi_title { font-size: 17px; font-weight: 700; color: #1b2330; }
+QLabel#msi_subtitle { color: #6b7482; }
+QLabel[role="section"] { color: #6b7482; font-size: 10px; font-weight: 700;
+                         letter-spacing: 1px; }
+QLabel[role="hint"] { color: #6b7482; }
+QFrame#msi_card { background: #ffffff; border: 1px solid #e1e4ea;
+                  border-radius: 10px; }
+QFrame#msi_card QLabel { background: transparent; }
+QPushButton { background: #ffffff; border: 1px solid #cdd3dc;
+              border-radius: 6px; padding: 5px 12px; color: #1f2430; }
+QPushButton:hover { background: #eef3ff; border-color: #7aa2f7; }
+QPushButton:pressed { background: #dde8ff; }
+QPushButton:disabled { color: #a0a7b3; background: #f0f1f4;
+                       border-color: #e1e4ea; }
+QPushButton[accent="true"] { background: #2f6fed; color: #ffffff;
+                             border: 1px solid #2f6fed; font-weight: 600; }
+QPushButton[accent="true"]:hover { background: #2559c7;
+                                   border-color: #2559c7; }
+QPushButton[accent="true"]:disabled { background: #b9c9ee; color: #ffffff;
+                                      border-color: #b9c9ee; }
+QLineEdit, QComboBox { background: #ffffff; border: 1px solid #cdd3dc;
+                       border-radius: 6px; padding: 3px 8px;
+                       min-height: 20px; color: #1f2430; }
+QLineEdit:focus, QComboBox:focus { border-color: #2f6fed; }
+QLineEdit:disabled, QComboBox:disabled { background: #f0f1f4;
+                                         color: #a0a7b3; }
+QRadioButton { spacing: 6px; color: #2b2f36; }
+"""
+INK = "#4a5260"
+
+
+def _card(title):
+    """A white rounded section with a small upper-case heading."""
+    frame = QFrame()
+    frame.setObjectName("msi_card")
+    box = QVBoxLayout(frame)
+    box.setContentsMargins(12, 8, 12, 10)
+    box.setSpacing(6)
+    head = QLabel(title.upper())
+    head.setProperty("role", "section")
+    box.addWidget(head)
+    return frame, box
+
+
+def _row(*items, stretch_after=None):
+    row = QHBoxLayout()
+    row.setSpacing(8)
+    for it in items:
+        if it == "stretch":
+            row.addStretch(1)
+        else:
+            row.addWidget(it)
+    return row
+
+
 from ._true_mean_spec import get_true_mean_spec
 from ._writer import save_dialog
 from ._spectre_du_roi import spectre_du_roi
@@ -116,7 +178,13 @@ class SelectionWindow(QWidget):
         super().__init__()
         self.parent = parent
         self.viewer = parent.viewer
+        self.setObjectName("msi_window")
+        self.setWindowTitle(WINDOW_TITLE)
+        self.setStyleSheet(STYLE)
+        self.setMinimumWidth(780)
         self.setLayout(QVBoxLayout())
+        self.layout().setContentsMargins(14, 12, 14, 14)
+        self.layout().setSpacing(10)
         self.SCALE_FACTOR:int
 
         # self.plot()
@@ -310,113 +378,99 @@ class SelectionWindow(QWidget):
         self.update_adducts()
         self.combobox_adduct.currentTextChanged.connect(self.update_mzs)
 
-        # Lines
-        line_1 = QWidget()
-        line_1.setFixedHeight(4)
-        line_1.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        line_1.setStyleSheet("background-color: #c0c0c0")
+        ### Organize objects: header + cards
 
-        line_2 = QWidget()
-        line_2.setFixedHeight(4)
-        line_2.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        line_2.setStyleSheet("background-color: #c0c0c0")
+        for label in (label_mean, label_select_database, label_search,
+                      label_mz, label_range, label_mode, label_charge,
+                      label_adduct, label_target, label_plot_style):
+            label.setMaximumWidth(16777215)
+        self.label_mz_annotation.setMinimumWidth(0)
+        self.label_mz_annotation.setMaximumWidth(16777215)
+        self.label_mz_annotation.setWordWrap(True)
+        self.label_mz_annotation.setProperty("role", "hint")
+        self.label_selected_db.setMaximumWidth(16777215)
+        self.label_selected_db.setProperty("role", "hint")
+        self.lineedit_mz_filter.setMaximumWidth(16777215)
+        self.lineedit_mz_range.setMaximumWidth(90)
+        self.lineedit_target_mz.setMaximumWidth(130)
+        self.lineedit_target_tol.setMaximumWidth(80)
+        for b in (btn_targeted, btn_select_database, btn_segmentation,
+                  btn_patterns, btn_registration, btn_online, btn_chat,
+                  self.btn_reset_view, self.btn_display_current_view,
+                  self.btn_export_spectrum_data,
+                  self.btn_export_spectrum_plot, self.btn_select_roi,
+                  self.btn_roi_mean, self.btn_true_mean_spectrum,
+                  self.btn_target_show):
+            b.setMaximumWidth(16777215)
+        for b in (self.btn_display_current_view, btn_targeted,
+                  self.btn_target_show):
+            b.setProperty("accent", True)
 
-        line_3 = QWidget()
-        line_3.setFixedHeight(4)
-        line_3.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        line_3.setStyleSheet("background-color: #c0c0c0")
+        title = QLabel(WINDOW_TITLE)
+        title.setObjectName("msi_title")
+        subtitle = QLabel("Spectrum explorer")
+        subtitle.setObjectName("msi_subtitle")
+        self.layout().addLayout(_row(title, subtitle, "stretch"))
 
-        line_4 = QWidget()
-        line_4.setFixedHeight(4)
-        line_4.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        line_4.setStyleSheet("background-color: #c0c0c0")
+        # spectrum card
+        spec_card, spec_box = _card("Spectrum")
+        spec_box.addWidget(self.canvas, 1)
+        spec_box.addLayout(_row(
+            self.btn_display_current_view, self.btn_reset_view, "stretch",
+            self.btn_export_spectrum_data, self.btn_export_spectrum_plot))
+        self.layout().addWidget(spec_card, 1)
 
-        ### Organize objects via widgets
+        # target m/z card
+        target_card, target_box = _card("Target m/z")
+        target_box.addLayout(_row(
+            self.lineedit_target_mz, QLabel("\u00b1"),
+            self.lineedit_target_tol, self.combobox_target_unit,
+            self.btn_target_show, "stretch", label_plot_style,
+            self.combobox_plot_style))
+        self.layout().addWidget(target_card)
 
-        self.layout().addWidget(self.canvas)
+        # mean spectrum card
+        mean_card, mean_box = _card("Mean spectrum")
+        mean_box.addLayout(_row(
+            self.btn_true_mean_spectrum, self.btn_select_roi,
+            self.btn_roi_mean, "stretch"))
+        self.layout().addWidget(mean_card)
 
-        visual_buttons = QWidget()
-        visual_buttons.setLayout(QHBoxLayout())
-        visual_buttons.layout().addWidget(self.btn_display_current_view)
-        visual_buttons.layout().addWidget(self.btn_reset_view)
-        visual_buttons.layout().addWidget(self.btn_export_spectrum_data)
-        visual_buttons.layout().addWidget(self.btn_export_spectrum_plot)
+        # databases and analysis card (two rows: nothing is truncated)
+        tools_card, tools_box = _card("Databases and analysis")
+        tools_box.addLayout(_row(
+            btn_select_database, self.label_selected_db, "stretch",
+            btn_targeted))
+        tools_box.addLayout(_row(
+            btn_segmentation, btn_patterns, btn_registration, btn_online,
+            btn_chat, "stretch"))
+        self.layout().addWidget(tools_card)
 
-        self.layout().addWidget(visual_buttons)
+        # annotation search card
+        search_card, search_box = _card("Annotation search")
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(6)
+        grid.addWidget(label_search, 0, 0)
+        grid.addWidget(self.lineedit_mz_filter, 0, 1)
+        grid.addWidget(label_charge, 0, 2)
+        grid.addWidget(self.combobox_charge, 0, 3)
+        grid.addWidget(label_adduct, 0, 4)
+        grid.addWidget(self.combobox_adduct, 0, 5)
+        grid.addWidget(label_mz, 1, 0)
+        grid.addWidget(self.combobox_mz, 1, 1)
+        grid.addWidget(label_range, 1, 2)
+        grid.addWidget(self.lineedit_mz_range, 1, 3)
+        grid.addWidget(self.label_mz_annotation, 1, 4, 1, 2)
+        grid.setColumnStretch(1, 2)
+        grid.setColumnStretch(5, 1)
+        search_box.addLayout(grid)
+        self.layout().addWidget(search_card)
 
-        target_frame = QWidget()
-        target_frame.setLayout(QHBoxLayout())
-        target_frame.layout().addWidget(label_target)
-        target_frame.layout().addWidget(self.lineedit_target_mz)
-        target_frame.layout().addWidget(QLabel("\u00b1"))
-        target_frame.layout().addWidget(self.lineedit_target_tol)
-        target_frame.layout().addWidget(self.combobox_target_unit)
-        target_frame.layout().addWidget(self.btn_target_show)
-        target_frame.layout().addWidget(label_plot_style)
-        target_frame.layout().addWidget(self.combobox_plot_style)
-        self.layout().addWidget(target_frame)
-        self.layout().addWidget(line_1)
-
-        mean_frame = QWidget()
-        mean_frame.setLayout(QHBoxLayout())
-        mean_frame.layout().addWidget(label_mean)
-        mean_frame.layout().addWidget(self.btn_true_mean_spectrum)
-        mean_frame.layout().addWidget(self.btn_select_roi)
-        mean_frame.layout().addWidget(self.btn_roi_mean)
-
-        self.layout().addWidget(mean_frame)
-        self.layout().addWidget(line_2)
-
-        database_frame = QWidget()
-        database_frame.setLayout(QHBoxLayout())
-        database_frame.layout().addWidget(label_select_database)
-        database_frame.layout().addWidget(btn_select_database)
-        database_frame.layout().addWidget(self.label_selected_db)
-        database_frame.layout().addWidget(btn_targeted)
-        database_frame.layout().addWidget(btn_segmentation)
-        database_frame.layout().addWidget(btn_patterns)
-        database_frame.layout().addWidget(btn_registration)
-        database_frame.layout().addWidget(btn_online)
-        database_frame.layout().addWidget(btn_chat)
-
-        self.layout().addWidget(database_frame)
-        self.layout().addWidget(line_3)
-        
-        adduct_layout = QHBoxLayout()
-        adduct_layout.addWidget(label_adduct)
-        adduct_layout.addWidget(self.combobox_adduct)
-        
-        charge_layout = QHBoxLayout()
-        charge_layout.addWidget(label_charge)
-        charge_layout.addWidget(self.combobox_charge)
-
-        mz_frame = QWidget()
-        mz_frame.setLayout(QGridLayout())
-        mz_frame.layout().addWidget(label_search, 0, 0)
-        mz_frame.layout().addLayout(charge_layout, 0, 2)
-        mz_frame.layout().addWidget(label_mz, 1, 0)
-        mz_frame.layout().addWidget(self.lineedit_mz_filter, 1, 1)
-        mz_frame.layout().addLayout(adduct_layout, 1, 2)
-        mz_frame.layout().addWidget(self.combobox_mz, 2, 1)
-        #mz_frame.layout().addWidget(self.combobox_charge, 1, )
-        mz_frame.layout().addWidget(
-            self.label_mz_annotation,
-            2,
-            2,
-        )
-        mz_frame.layout().addWidget(label_range, 1, 3)
-        mz_frame.layout().addWidget(self.lineedit_mz_range, 2, 3)
-
-        self.layout().addWidget(mz_frame)
-        self.layout().addWidget(line_4)
-
-        display_mode_frame = QWidget()
-        display_mode_frame.setLayout(QHBoxLayout())
-        display_mode_frame.layout().addWidget(label_mode)
-        display_mode_frame.layout().addWidget(self.radio_btn_replace_layer)
-        display_mode_frame.layout().addWidget(radio_btn_add_layer)
-
-        self.layout().addWidget(display_mode_frame)
+        # display mode
+        self.layout().addLayout(_row(
+            label_mode, self.radio_btn_replace_layer, radio_btn_add_layer,
+            "stretch"))
 
         # image layers <-> spectrum synchronisation
         self._marker_mzs = []
@@ -478,15 +532,10 @@ class SelectionWindow(QWidget):
             self.plot_spectrum(title=title)
 
     def initialize_plot(self):
-        figure = Figure(figsize=(6, 6))
+        figure = Figure(figsize=(7, 4), dpi=100, constrained_layout=True)
         axes = figure.add_subplot(111)
-        axes.tick_params(axis="x")
-        axes.tick_params(axis="y")
-        axes.set_xlabel("m/z")
-        axes.set_ylabel("intensity")
-
-        axes.plot()
         self.axes = axes
+        self._style_axes()
         canvas = FigureCanvas(figure)
 
         def onselect(min, max):
@@ -507,6 +556,23 @@ class SelectionWindow(QWidget):
         canvas.mpl_connect("scroll_event", self.on_scroll)
         canvas.mpl_connect("button_press_event", self.on_plot_click)
         return canvas
+
+    def _style_axes(self, title=None):
+        """Clean look: light grid, no top/right frame, left-aligned title."""
+        ax = self.axes
+        ax.figure.set_facecolor("white")
+        ax.set_facecolor("white")
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_color("#9aa3b0")
+        ax.tick_params(colors=INK, labelsize=9)
+        ax.grid(True, axis="y", color="#e6e9ef", linewidth=0.8)
+        ax.set_axisbelow(True)
+        ax.set_xlabel("m/z", color=INK, fontsize=10)
+        ax.set_ylabel("intensity", color=INK, fontsize=10)
+        if title:
+            ax.set_title(title, loc="left", fontsize=10, color="#2b2f36")
 
     def on_scroll(self, event):
         """Mouse wheel zooms the m/z axis around the cursor."""
@@ -712,8 +778,6 @@ class SelectionWindow(QWidget):
         if title is None:
             title = self.axes.get_title()
         self.axes.clear()
-        self.axes.set_xlabel("m/z")
-        self.axes.set_ylabel("intensity")
         if spectrum is None:
             spectrum = self.current_spectrum
         style = self.combobox_plot_style.currentText()
@@ -722,12 +786,13 @@ class SelectionWindow(QWidget):
         self._marker_lines = []  # removed together with the cleared axes
         self._note_artist = None
         if style == "Stems":
-            self.axes.stem(*spectrum, markerfmt=" ", basefmt=" ")
+            self.axes.stem(*spectrum, markerfmt=" ", basefmt=" ",
+                           linefmt=ACCENT)
         else:
-            self.axes.plot(*spectrum, linewidth=0.8)
+            self.axes.plot(*spectrum, linewidth=0.9, color=ACCENT)
         self.axes.set_ylim(*y_limits(spectrum[1]))
         self.axes.ticklabel_format(useOffset=False)
-        self.axes.set_title(title)
+        self._style_axes(title)
         self._draw_markers()
         self.canvas.draw()
 
@@ -1228,7 +1293,6 @@ class SelectionWindow(QWidget):
         self.current_spectrum = None
         for ax in self.canvas.figure.axes:
             ax.clear()
-            ax.set_xlabel("m/z")
-            ax.set_ylabel("intensity")
+        self._style_axes()
 
         self.canvas.draw()

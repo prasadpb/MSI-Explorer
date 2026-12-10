@@ -104,7 +104,7 @@ Design decisions already agreed: Anthropic API behind a provider interface; key 
 | L7 | **Agent loop:** multi-step tool chains, step cap, tool error recovery, unknown tool name, user cancel between steps (scripted fake provider) | A |
 | L8 | **Wording:** system prompt and tool summaries contain no "identified"/"confirmed"; annotations are labelled putative (MSI level 3-4); normalization, mask, tolerance, adduct and polarity are present in every relevant summary | A |
 | L9 | **No network** except the existing annotation tool to the whitelisted public hosts, sending only masses, formulas and adducts | A |
-| L10 | Real-API behaviour: the model chooses sensible tools and parameters, relays caveats, does not invent values (manual smoke test with the user's key, `tools/agent_smoke.py`) | U |
+| L10 | Real-model behaviour (Anthropic API or a local Ollama model): the model chooses sensible tools and parameters, relays caveats, does not invent values (manual smoke test with the user's key, `tools/agent_smoke.py`) | U |
 | L11 | Interpretation quality: the model may still draw wrong or over-strong conclusions from correct numbers; the grounding check cannot detect this | O |
 
 Agent limits stated to users: summaries (counts, m/z, ppm, descriptors) still go to the provider; the agent adds nothing to the viewer and writes no files in this version except user-initiated export of the session script and transcript.

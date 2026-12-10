@@ -111,6 +111,8 @@ class Maldi_MS():
         self.p = parser
         self.new_spectra = []       # processed copy (empty = not processed)
         self._denoised = None       # result of noise reduction (pipeline base)
+        self.processing_log = []    # ordered pre-processing steps and parameters
+        self._base_log = []         # steps that replaced the acquired data
         self.coordinates = [tuple(c) for c in parser.coordinates]
         self.is_norm = False
         self.is_centroid = False
@@ -424,6 +426,16 @@ class Maldi_MS():
 
         return d
 
+    _STEP_ORDER = ("noise_reduction", "normalize", "hotspot_removal")
+
+    def _log_step(self, entry):
+        """record a pre-processing step; later steps it invalidates go"""
+        rank = self._STEP_ORDER.index(entry["step"])
+        keep = [e for e in self.processing_log
+                if e["step"] not in self._STEP_ORDER
+                or self._STEP_ORDER.index(e["step"]) < rank]
+        self.processing_log = keep + [entry]
+
     def reset_preprocessing(self):
         """discard noise reduction / normalization / hotspot removal; the
         spectra currently in use are the (centroided) acquired data again"""
@@ -432,6 +444,7 @@ class Maldi_MS():
         self.is_norm = False
         self.norm_type = 'original'
         self.n_unnormalizable = 0
+        self.processing_log = list(self._base_log)
 
     def normalize(self, norm: str, mz0: float = 121.0444, tol: float = 0.003):
         """
@@ -463,6 +476,12 @@ class Maldi_MS():
             self.is_norm = True
             if norm == 'peak':
                 self.norm_type += f" {mz0}"
+        entry = {"step": "normalize", "method": norm,
+                 "n_unnormalizable": int(self.n_unnormalizable),
+                 "zeros": "kept as zero"}
+        if norm == 'peak':
+            entry.update({"reference_mz": mz0, "tolerance_da": tol})
+        self._log_step(entry)
         if self.n_unnormalizable:
             warnings.warn(
                 f"{self.n_unnormalizable} of {len(self.spectra)} spectra "
@@ -522,6 +541,12 @@ class Maldi_MS():
         self.new_spectra = self._denoised
         self.is_norm = False
         self.norm_type = 'original'
+        self.n_unnormalizable = 0
+        self.processing_log = list(self._base_log)
+        self._log_step({"step": "noise_reduction", "percentile": percentage,
+                        "limit": float(limit),
+                        "rule": "non-zero intensities below the limit set "
+                                "to 0"})
 
     def remove_hotspots(self, percentage: float = 99.0):
         """
@@ -535,6 +560,10 @@ class Maldi_MS():
         out = np.where(inten > limit, limit, inten)
         self.new_spectra = store.with_intensities(
             out.astype(inten.dtype, copy=False))
+        self._log_step({"step": "hotspot_removal", "percentile": percentage,
+                        "limit": float(limit),
+                        "rule": "intensities above the limit set to the "
+                                "limit"})
 
     def check_centroid(self):
         """
@@ -599,6 +628,8 @@ class Maldi_MS():
                 start_indices, end_indices))
 
         self.spectra = PeakStore.from_spectra(centroided)
+        self._base_log = [{"step": "centroid",
+                           "note": "profile data converted to centroids"}]
         self.reset_preprocessing()
         self.is_centroid = True
         self.mz_range = acquired_range(self.spectra)

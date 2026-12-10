@@ -21,7 +21,7 @@ The model name is editable in the window (default `claude-sonnet-5-5`); change i
 
 1. Install Ollama (ollama.com) and pull a model that supports tool calling, e.g. `ollama pull qwen2.5:14b` (also Llama 3.1+, Mistral). Larger models choose parameters and read results more reliably; small ones over-interpret more, so read the tool lines.
 2. The agent's instructions plus tool definitions take about 3,000 tokens. Ollama's default context may be too small and silently truncate them: start it with a larger context, e.g. set the environment variable `OLLAMA_CONTEXT_LENGTH=16384` before starting Ollama.
-3. In the chat window choose *Local / OpenAI-compatible server*, keep `http://localhost:11434/v1`, enter the model name (as in `ollama list`), leave the key empty.
+3. In the chat window choose *Local / OpenAI-compatible server*, keep `http://localhost:11434/v1`, enter the model name (as in `ollama list`), leave the key empty, and click **Test connection**: it lists the models the server offers (no data is sent). "cannot reach the model server" / WinError 10061 means Ollama is not running. Hover over any field for a tooltip.
 
 The same option works for LM Studio, vLLM or an institutional gateway (enter its `/v1` address and, if needed, a key). The banner states whether the server is on this computer; for any other address it warns that summaries leave your machine. Tool calling quality of local models is untested by the developers: check every number against the tool lines, as with any provider.
 

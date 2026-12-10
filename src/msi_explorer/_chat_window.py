@@ -33,7 +33,7 @@ from .llm.agent import Agent
 from .llm.providers import (DEFAULT_LOCAL_MODEL, DEFAULT_LOCAL_URL,
                             DEFAULT_MODEL, AnthropicProvider,
                             OpenAICompatProvider, ProviderUnavailable,
-                            is_local_url)
+                            is_local_url, list_models)
 from .llm.session import AnalysisSession
 
 BANNER_SUMMARY = ("Privacy: summaries only - metadata, counts, m/z, ppm and "
@@ -47,6 +47,36 @@ BANNER_REMOTE = ("Privacy: summaries are sent to the model server you "
                  "entered (not this computer). Check that you are allowed "
                  "to do this with your data.")
 PROVIDERS = ["Anthropic API", "Local / OpenAI-compatible server (Ollama)"]
+HINT_ANTHROPIC = (
+    "Anthropic API: create a key at console.anthropic.com (API keys; it "
+    "starts with 'sk-ant-'; this is not a claude.ai subscription) and paste "
+    "it below, or set the ANTHROPIC_API_KEY environment variable before "
+    "starting. Usage is billed per request to your account. The key stays "
+    "in memory only.")
+HINT_LOCAL = (
+    "Local model: install Ollama (ollama.com) and run  ollama pull "
+    "qwen2.5:14b  once. Server URL = http://localhost:11434/v1, Model = a "
+    "name from  ollama list. No key needed. Ollama must be running; click "
+    "'Test connection' to check. Tip: set OLLAMA_CONTEXT_LENGTH=16384 "
+    "before starting Ollama.")
+TIP_PROVIDER = ("Anthropic API: a hosted model, needs your own API key.\n"
+                "Local / OpenAI-compatible: a model running on this "
+                "computer (Ollama, LM Studio) or on a server you name; "
+                "no key for local use.")
+TIP_MODEL_ANTHROPIC = ("Model name, e.g. claude-sonnet-5-5. Change it if "
+                       "that model is retired.")
+TIP_MODEL_LOCAL = ("Name of a model you have pulled, exactly as shown by  "
+                   "ollama list  (e.g. qwen2.5:14b). It must support tool "
+                   "calling. 'Test connection' lists the available names.")
+TIP_URL = ("Address of the OpenAI-compatible server including /v1.\n"
+           "Ollama: http://localhost:11434/v1\n"
+           "LM Studio: http://localhost:1234/v1\n"
+           "Any address other than localhost sends your summaries to that "
+           "server.")
+TIP_KEY_ANTHROPIC = ("Your Anthropic API key (sk-ant-...). Kept in memory "
+                     "only, never saved or exported.")
+TIP_KEY_LOCAL = ("Leave empty for a local server. Only some gateways need "
+                 "a key. Kept in memory only.")
 INTRO = ("Ask for analyses in plain language, e.g. \"summarize the "
          "dataset\", \"extract ions 328.9 and 385.1 and classify their "
          "spatial patterns\", \"segment into 4 clusters\". The assistant can "
@@ -101,11 +131,24 @@ class ChatWindow(QWidget):
         form = QFormLayout()
         self.provider_box = QComboBox()
         self.provider_box.addItems(PROVIDERS)
+        self.provider_box.setToolTip(TIP_PROVIDER)
         form.addRow("Provider", self.provider_box)
         self.model = QLineEdit(DEFAULT_MODEL)
         form.addRow("Model", self.model)
         self.url = QLineEdit(DEFAULT_LOCAL_URL)
-        form.addRow("Server URL", self.url)
+        self.url.setToolTip(TIP_URL)
+        self.url.setPlaceholderText(DEFAULT_LOCAL_URL)
+        self.btn_test = QPushButton("Test connection")
+        self.btn_test.setToolTip("Contact the server and list its models "
+                                 "(sends no data)")
+        self.btn_test.clicked.connect(self.test_connection)
+        url_row = QWidget()
+        url_row.setLayout(QHBoxLayout())
+        url_row.layout().setContentsMargins(0, 0, 0, 0)
+        url_row.layout().addWidget(self.url, 1)
+        url_row.layout().addWidget(self.btn_test)
+        self.url_row = url_row
+        form.addRow("Server URL", url_row)
         self.key = QLineEdit()
         self.key.setEchoMode(QLineEdit.Password)
         self.have_env_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
@@ -114,6 +157,10 @@ class ChatWindow(QWidget):
         form.addRow("API key ", self.env_key_label)
         self._form = form
         self.layout().addLayout(form)
+        self.hint = QLabel()
+        self.hint.setWordWrap(True)
+        self.hint.setStyleSheet("color: #555;")
+        self.layout().addWidget(self.hint)
         self.provider_box.currentIndexChanged.connect(self._provider_changed)
         self.url.textChanged.connect(self._update_banner)
 
@@ -176,7 +223,11 @@ class ChatWindow(QWidget):
             self.model.setText(DEFAULT_LOCAL_MODEL)
         elif not local and cur in ("", DEFAULT_LOCAL_MODEL):
             self.model.setText(DEFAULT_MODEL)
-        self._show_row(self.url, local)
+        self._show_row(self.url_row, local)
+        self.hint.setText(HINT_LOCAL if local else HINT_ANTHROPIC)
+        self.model.setToolTip(TIP_MODEL_LOCAL if local
+                              else TIP_MODEL_ANTHROPIC)
+        self.key.setToolTip(TIP_KEY_LOCAL if local else TIP_KEY_ANTHROPIC)
         use_env = (not local) and self.have_env_key
         self._show_row(self.key, not use_env)
         self._show_row(self.env_key_label, use_env)
@@ -184,6 +235,25 @@ class ChatWindow(QWidget):
             "API key (optional; kept in memory only)" if local
             else "API key (kept in memory only)")
         self._update_banner()
+
+    def test_connection(self):
+        """List the models of the local / OpenAI-compatible server."""
+        url = self.url.text().strip()
+        try:
+            names = list_models(url, self.key.text().strip() or None)
+        except Exception as exc:
+            self.status.setText("")
+            self._append("<span style='color:#b00'>Connection test failed: "
+                         f"{html.escape(str(exc))}</span>")
+            return
+        msg = ("Server reachable. Models: " + ", ".join(names)
+               if names else "Server reachable, but it lists no models "
+               "(for Ollama: ollama pull qwen2.5:14b).")
+        cur = self.model.text().strip()
+        if names and cur not in names:
+            msg += (f". The model '{cur}' is not in the list; enter one of "
+                    "these names.")
+        self._append(f"<p style='color:#060'>{html.escape(msg)}</p>")
 
     def _update_banner(self):
         excerpts = self.allow_excerpts.isChecked()

@@ -2,6 +2,7 @@ import csv
 import os
 import math
 import cv2
+from qtpy.QtCore import Qt
 from qtpy.QtGui import QDoubleValidator
 from qtpy.QtWidgets import (
     QWidget,
@@ -15,6 +16,8 @@ from qtpy.QtWidgets import (
     QSizePolicy,
     QGridLayout,
     QFrame,
+    QScrollArea,
+    QSplitter,
 )
 
 from matplotlib.figure import Figure
@@ -76,6 +79,15 @@ QLineEdit:focus, QComboBox:focus { border-color: #2f6fed; }
 QLineEdit:disabled, QComboBox:disabled { background: #f0f1f4;
                                          color: #a0a7b3; }
 QRadioButton { spacing: 6px; color: #2b2f36; }
+QSplitter::handle:vertical { background: #d3d8e0; height: 6px;
+                             margin: 2px 30%; border-radius: 3px; }
+QSplitter::handle:vertical:hover { background: #7aa2f7; }
+QScrollArea { background: transparent; border: none; }
+QScrollArea > QWidget > QWidget { background: transparent; }
+QScrollBar:vertical { width: 10px; background: transparent; }
+QScrollBar::handle:vertical { background: #c3c9d4; border-radius: 5px;
+                              min-height: 24px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 """
 INK = "#4a5260"
 
@@ -181,7 +193,8 @@ class SelectionWindow(QWidget):
         self.setObjectName("msi_window")
         self.setWindowTitle(WINDOW_TITLE)
         self.setStyleSheet(STYLE)
-        self.setMinimumWidth(780)
+        self.setMinimumWidth(640)
+        self.resize(980, 900)
         self.setLayout(QVBoxLayout())
         self.layout().setContentsMargins(14, 12, 14, 14)
         self.layout().setSpacing(10)
@@ -414,11 +427,18 @@ class SelectionWindow(QWidget):
 
         # spectrum card
         spec_card, spec_box = _card("Spectrum")
+        self.canvas.setMinimumHeight(240)
         spec_box.addWidget(self.canvas, 1)
         spec_box.addLayout(_row(
             self.btn_display_current_view, self.btn_reset_view, "stretch",
             self.btn_export_spectrum_data, self.btn_export_spectrum_plot))
-        self.layout().addWidget(spec_card, 1)
+        # everything below the plot sits in a scrollable panel under a
+        # draggable splitter, so the plot can be made as large as needed
+        controls = QWidget()
+        controls.setObjectName("msi_controls")
+        ctl = QVBoxLayout(controls)
+        ctl.setContentsMargins(0, 0, 6, 0)
+        ctl.setSpacing(10)
 
         # target m/z card
         target_card, target_box = _card("Target m/z")
@@ -427,14 +447,14 @@ class SelectionWindow(QWidget):
             self.lineedit_target_tol, self.combobox_target_unit,
             self.btn_target_show, "stretch", label_plot_style,
             self.combobox_plot_style))
-        self.layout().addWidget(target_card)
+        ctl.addWidget(target_card)
 
         # mean spectrum card
         mean_card, mean_box = _card("Mean spectrum")
         mean_box.addLayout(_row(
             self.btn_true_mean_spectrum, self.btn_select_roi,
             self.btn_roi_mean, "stretch"))
-        self.layout().addWidget(mean_card)
+        ctl.addWidget(mean_card)
 
         # databases and analysis card (two rows: nothing is truncated)
         tools_card, tools_box = _card("Databases and analysis")
@@ -444,7 +464,7 @@ class SelectionWindow(QWidget):
         tools_box.addLayout(_row(
             btn_segmentation, btn_patterns, btn_registration, btn_online,
             btn_chat, "stretch"))
-        self.layout().addWidget(tools_card)
+        ctl.addWidget(tools_card)
 
         # annotation search card
         search_card, search_box = _card("Annotation search")
@@ -465,12 +485,26 @@ class SelectionWindow(QWidget):
         grid.setColumnStretch(1, 2)
         grid.setColumnStretch(5, 1)
         search_box.addLayout(grid)
-        self.layout().addWidget(search_card)
+        ctl.addWidget(search_card)
 
         # display mode
-        self.layout().addLayout(_row(
+        ctl.addLayout(_row(
             label_mode, self.radio_btn_replace_layer, radio_btn_add_layer,
             "stretch"))
+        ctl.addStretch(1)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setWidget(controls)
+        self.splitter = QSplitter(Qt.Vertical)
+        self.splitter.addWidget(spec_card)
+        self.splitter.addWidget(scroll)
+        self.splitter.setStretchFactor(0, 3)
+        self.splitter.setStretchFactor(1, 1)
+        self.splitter.setCollapsible(0, False)
+        self.splitter.setSizes([520, 360])
+        self.layout().addWidget(self.splitter, 1)
 
         # image layers <-> spectrum synchronisation
         self._marker_mzs = []

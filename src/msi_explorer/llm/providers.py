@@ -102,6 +102,32 @@ def _post_json(url, payload, headers, timeout):
             "'ollama pull <model>')?") from None
 
 
+def _get_json(url, headers, timeout):
+    req = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"HTTP {exc.code} from {url}") from None
+    except urllib.error.URLError as exc:
+        raise RuntimeError(
+            f"cannot reach the model server at {url}: {exc.reason}. Is it "
+            "running (for Ollama: start the Ollama app)?") from None
+
+
+def list_models(base_url, api_key=None, getter=None, timeout=5):
+    """Model names offered by an OpenAI-compatible server (``GET /models``;
+    for Ollama these are the models you pulled)."""
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    data = (getter or _get_json)(base_url.rstrip("/") + "/models", headers,
+                                 timeout)
+    try:
+        return sorted(str(m["id"]) for m in data["data"])
+    except (KeyError, TypeError):
+        raise RuntimeError("unexpected reply from the model server: "
+                           + str(data)[:200]) from None
+
+
 class OpenAICompatProvider:
     """Chat-completions servers with tool calling: Ollama, LM Studio, vLLM,
     institutional gateways. No extra package needed (standard library).

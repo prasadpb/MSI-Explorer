@@ -165,3 +165,26 @@ def test_local_provider_selection_banner_and_factory(app, ms, monkeypatch):
     win.provider_box.setCurrentIndex(0)           # back to Anthropic
     assert win.model.text() != DEFAULT_LOCAL_MODEL
     assert win.banner.text() == BANNER_EXCERPT
+
+
+def test_help_tooltips_and_connection_test(app, ms, monkeypatch):
+    import msi_explorer._chat_window as cw
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    win = ChatWindow(NS(ms_object=ms))
+    assert "console.anthropic.com" in win.hint.text()
+    assert "sk-ant" in win.key.toolTip()
+    win.provider_box.setCurrentIndex(1)
+    assert "ollama pull" in win.hint.text()
+    assert "ollama list" in win.model.toolTip()
+    assert "11434" in win.url.toolTip() and win.url.placeholderText()
+    monkeypatch.setattr(cw, "list_models", lambda url, key=None: ["a:1b"])
+    win.test_connection()
+    text = win.view.toPlainText()
+    assert "Server reachable. Models: a:1b" in text
+    assert "not in the list" in text            # qwen2.5:14b is not offered
+
+    def boom(url, key=None):
+        raise RuntimeError("cannot reach the model server")
+    monkeypatch.setattr(cw, "list_models", boom)
+    win.test_connection()
+    assert "Connection test failed: cannot reach" in win.view.toPlainText()

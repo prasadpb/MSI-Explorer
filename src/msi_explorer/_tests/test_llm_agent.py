@@ -312,3 +312,20 @@ def test_openai_compat_runs_the_agent_loop_end_to_end(session):
     assert "peaks" in second[-1]["content"]
     # privacy: nothing array-like went to the server
     assert len(json.dumps(t.sent[1][1])) < 30000
+
+
+def test_list_models_parses_and_reports_errors():
+    from msi_explorer.llm.providers import list_models
+    seen = {}
+
+    def getter(url, headers, timeout):
+        seen.update(url=url, headers=headers)
+        return {"data": [{"id": "qwen2.5:14b"}, {"id": "llama3.1:8b"}]}
+
+    assert list_models("http://localhost:11434/v1/", getter=getter) == [
+        "llama3.1:8b", "qwen2.5:14b"]
+    assert seen == {"url": "http://localhost:11434/v1/models", "headers": {}}
+    list_models("https://gw/v1", api_key="k", getter=getter)
+    assert seen["headers"] == {"Authorization": "Bearer k"}
+    with pytest.raises(RuntimeError, match="unexpected reply"):
+        list_models("http://x/v1", getter=lambda *a: {"nope": 1})

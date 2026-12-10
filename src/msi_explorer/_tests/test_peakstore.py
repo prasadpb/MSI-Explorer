@@ -123,3 +123,28 @@ def test_with_intensities_keeps_layout():
     np.testing.assert_allclose(new[1][1], st[1][1] * 2)
     with pytest.raises(ValueError):
         st.with_intensities(st.inten[:-1])
+
+
+@pytest.mark.parametrize("name,make", DATA)
+def test_slices_are_views_and_chunked_targeted_extraction_matches(name, make):
+    """Regression: the targeted-ion worker slices the store in chunks
+    (``spectra[a:b]``), which used to raise "int() argument ... 'slice'"."""
+    sp = make()
+    st = PeakStore.from_spectra(sp)
+    cc = coords(len(sp))
+    part = st[5:12]
+    assert isinstance(part, PeakStore) and len(part) == 7
+    for k in range(7):
+        np.testing.assert_array_equal(part[k][1], sp[5 + k][1])
+    assert len(st[::3]) == len(sp[::3]) and len(st[len(sp):]) == 0
+    assert part.mz is st.mz                      # view, no copy
+    targets, shape = [150.0, 222.2, 333.3], (len(sp) // 7 + 1, 7)
+    whole = batch_ion_images(st, cc, targets, 0.5, "Da", shape=shape)
+    chunked = np.zeros_like(whole)
+    for a in range(0, len(st), 8):               # as in _targeted_window
+        b = min(a + 8, len(st))
+        chunked += batch_ion_images(st[a:b], cc[a:b], targets, 0.5, "Da",
+                                    shape=shape)
+    np.testing.assert_allclose(chunked, whole)
+    ref = batch_ion_images(sp, cc, targets, 0.5, "Da", shape=shape)
+    np.testing.assert_allclose(chunked, ref)

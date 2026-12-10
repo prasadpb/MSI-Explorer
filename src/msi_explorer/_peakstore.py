@@ -79,6 +79,12 @@ class PeakStore:
         return len(self.length)
 
     def __getitem__(self, i):
+        if isinstance(i, slice):
+            # a view on the same flat arrays (no copy), like a list slice
+            sub = PeakStore(self.mz, self.inten, self.mz_start[i],
+                            self.int_start[i], self.length[i])
+            sub._sorted = True if self._sorted else None
+            return sub
         n = len(self)
         i = int(i)
         if i < 0:

@@ -13,23 +13,17 @@ The MSI-Explorer napari plugin is a powerful tool designed for targeted biochemi
 
 [MSI-Explorer] 
  
-## Quick start (conda, Windows/macOS/Linux)
+## Quick start
 
-One-time setup, from the repository folder in an Anaconda Prompt:
+**Windows:** unzip the release zip, double-click `INSTALL.bat` (sets up everything, incl. a Desktop shortcut), then start **MSI-Explorer** from the shortcut.
+**macOS/Linux:** `./install.sh`, then `./launch_msi_explorer.sh`.
+**With conda and git:** `git clone`, `conda env create -f environment.yml`, `conda activate msi-explorer`, `msi-explorer`.
 
-    conda env create -f environment.yml
+Check an installation with `msi-explorer --check`. Update with `git pull`.
 
-Launch (opens napari with MSI-Explorer already docked):
+Guides: [Quick start](docs/QUICKSTART.md) | [Tutorial](docs/TUTORIAL.md) | [Troubleshooting](docs/TROUBLESHOOTING.md) | [Validation plan](docs/VALIDATION_PLAN.md) | [Data sources](docs/data_sources.md) | [Changelog](CHANGELOG.md)
 
-- Windows: double-click `launch_msi_explorer.bat` (right-click, Send to, Desktop for a shortcut)
-- macOS/Linux: `./launch_msi_explorer.sh`
-- or manually: `conda activate msi-explorer` then `python launch.py`
-
-Update to the latest code (no reinstall, the plug-in is installed in editable mode):
-
-    git pull
-
-Headless tests (no display needed): `pytest src/msi_explorer/_tests/test_maldi_ms_data.py`
+Maintainers: `python tools/build_release.py` builds `dist/MSI-Explorer-<version>.zip` from the committed tree. Headless tests: `QT_QPA_PLATFORM=offscreen pytest src/msi_explorer/_tests`.
 
 ## Analysis tools (v2 branch)
 

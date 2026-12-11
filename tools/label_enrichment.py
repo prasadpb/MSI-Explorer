@@ -54,6 +54,20 @@ def _bd():
     return mod
 
 
+def check_input_file(path):
+    """Fail early with a plain message for missing or empty input files."""
+    if not os.path.isfile(path):
+        raise SystemExit(f"File not found: {path}")
+    if os.path.getsize(path) == 0:
+        raise SystemExit(
+            f"File is empty (0 bytes): {path}\nIt may be truncated or still "
+            "being copied/synced; check its size and the matching .ibd.")
+    if path.lower().endswith(".imzml"):
+        ibd = os.path.splitext(path)[0] + ".ibd"
+        if not os.path.isfile(ibd):
+            raise SystemExit(f"Matching .ibd not found next to the imzML: {ibd}")
+
+
 def natural_ratios(n_h, kmax):
     """Binomial P(k extra D) / P(0) for ``n_h`` hydrogens, k = 0..kmax."""
     q = P_D / (1 - P_D)
@@ -310,6 +324,8 @@ def run(labelled, control, dbpath, out, tol=5.0, sideband_ppm=30.0,
     from msi_explorer._maldi_ms_data import Maldi_MS
     from msi_explorer.llm.session import AnalysisSession
 
+    for f in (labelled, control, dbpath):
+        check_input_file(f)
     bd = _bd()
     entries, _ = bd.read_db(dbpath)
     families, notes = build_families(entries, bd)

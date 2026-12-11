@@ -38,6 +38,20 @@ REGION_COLOURS = {"cortex": (255, 0, 0), "medulla": (0, 255, 0),
                   "pelvis": (0, 0, 255)}
 
 
+def check_input_file(path):
+    """Fail early with a plain message for missing or empty input files."""
+    if not os.path.isfile(path):
+        raise SystemExit(f"File not found: {path}")
+    if os.path.getsize(path) == 0:
+        raise SystemExit(
+            f"File is empty (0 bytes): {path}\nIt may be truncated or still "
+            "being copied/synced; check its size and the matching .ibd.")
+    if path.lower().endswith(".imzml"):
+        ibd = os.path.splitext(path)[0] + ".ibd"
+        if not os.path.isfile(ibd):
+            raise SystemExit(f"Matching .ibd not found next to the imzML: {ibd}")
+
+
 def he_silhouette(rgb):
     """Tissue mask of an HE image (saturation threshold, largest object)."""
     from scipy import ndimage as ndi
@@ -223,6 +237,8 @@ def run(he_path, imzml, out, roi_mask=None, regions=None, ions_csv=None,
     rgb = mpimg.imread(he_path)[..., :3]
     if rgb.dtype == np.uint8:
         rgb = rgb.astype(float) / 255
+    check_input_file(he_path)
+    check_input_file(imzml)
     sess = AnalysisSession(Maldi_MS(imzml))
     shape = tuple(sess.shape)
     msi_mask, mask_src = _msi_mask(sess, roi_mask, shape)

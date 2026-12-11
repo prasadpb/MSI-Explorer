@@ -138,4 +138,7 @@ def test_decoys_avoid_entries_and_rate_is_reported(tmp_path):
                         log=lambda *_: 0)
     assert rep["decoys"]["n_decoys"] == 12
     assert 0 <= rep["decoys"]["pass_all_criteria"] <= 1
-    assert "Target-decoy" in open(base + ".md", encoding="utf-8").read()
+    md = open(base + ".md", encoding="utf-8").read()
+    assert "Target-decoy" in md
+    assert "Distinct peaks" in md and "Weak tier" in md
+    assert rep["detection"]["n_distinct_peaks_detected"] <= rep["detection"]["n_detected"]

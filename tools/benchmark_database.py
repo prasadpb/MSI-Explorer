@@ -340,6 +340,17 @@ def run(imzml, dbpath, out, tol=5.0, snr_min=3.0, sideband_ppm=30.0,
     n_sup = sum(r["supported"] for r in rows)
     d = rep["decoys"]
     rep["detection"]["n_supported_mass_and_pixels"] = n_sup
+    # entries whose apex centroids lie within 1 ppm share one physical peak
+    cens = sorted(rows[i]["apex_mz"] for i in det_idx
+                  if rows[i].get("apex_mz") is not None)
+    n_peaks = 0
+    prev = None
+    for c in cens:
+        if prev is None or (c - prev) / prev * 1e6 > 1.0:
+            n_peaks += 1
+        prev = c
+    rep["detection"]["n_distinct_peaks_detected"] = n_peaks
+    rep["detection"]["n_supported_not_detected"] = n_sup - n_det
     rep["detection"]["est_false_detections_all_criteria"] = (
         d["pass_all_criteria"] * len(rows))
     rep["detection"]["est_false_detections_mass_and_pixels"] = (
@@ -478,6 +489,26 @@ def run(imzml, dbpath, out, tol=5.0, snr_min=3.0, sideband_ppm=30.0,
     return rep, base
 
 
+def weak_line(det):
+    """Compare the weak tier with the decoy expectation (no verdict if far apart)."""
+    n = det["n_supported_not_detected"]
+    exp = (det["est_false_detections_mass_and_pixels"]
+           - det["est_false_detections_all_criteria"])
+    if n <= 0:
+        return "- Weak tier: no entry has mass + pixel support without prominence"
+    if exp <= 0:
+        verdict = "decoys predict none, so these may be real weak signals"
+    elif n <= 1.5 * exp:
+        verdict = ("not distinguishable from chance at this evidence level; "
+                   "reported as not detected")
+    else:
+        verdict = (f"more than the {exp:.1f} expected by chance, so some are "
+                   "probably real weak signals; inspect them")
+    return (f"- Weak tier: {n} entries have mass + pixel support but "
+            f"prominence below the cut-off; decoys predict about {exp:.1f} "
+            f"chance entries at this tier: {verdict}")
+
+
 def write_md(path, rep):
     d, det = rep["dataset"], rep["detection"]
     fmt = lambda v, f="{:.3g}": "n/a" if v is None else f.format(v)
@@ -504,6 +535,10 @@ def write_md(path, rep):
          f"entries, decoy rate {rep['decoys']['pass_mass_and_pixels']:.1%} "
          f"(about {det['est_false_detections_mass_and_pixels']:.1f} "
          "expected false)",
+         f"- Distinct peaks among the detected entries: "
+         f"{det['n_distinct_peaks_detected']} (entries within 1 ppm share one "
+         "peak and are not independent evidence)",
+         weak_line(det),
          f"- of which without isobaric database neighbours (within 2 FWHM): "
          f"{det['n_detected_without_isobaric_neighbours']}; entries with "
          f"neighbours overall: {rep['database']['n_with_isobaric_neighbours']}",

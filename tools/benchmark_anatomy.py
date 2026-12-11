@@ -251,6 +251,11 @@ def run(he_path, imzml, out, roi_mask=None, regions=None, ions_csv=None,
     he_mask = he_silhouette(rgb)
     reg = register(he_mask, msi_mask)
     reg["msi_mask_source"] = mask_src
+    p0 = np.asarray(reg["params"])
+    he_on_msi = warp(he_mask, shape, p0) > 0.5
+    agree = msi_mask & he_on_msi            # tissue in both sources
+    reg["scoring_mask_pixels"] = int(agree.sum())
+    reg["msi_mask_pixels_outside_he"] = int((msi_mask & ~he_on_msi).sum())
     log(f"registration Dice {reg['dice']}, scale {reg['scale_he_px_per_msi_px']}"
         f" HE px per MSI px, rotation {reg['rotation_deg']} deg")
     rep = {"run": stamp, "registration": reg,
@@ -293,7 +298,7 @@ def run(he_path, imzml, out, roi_mask=None, regions=None, ions_csv=None,
                       shape=shape)
         seg = np.asarray(res.labels)
         rep["segmentation"] = {"k": k, "seed": seed,
-                               **score_segmentation(seg, reg_lab, band, msi_mask)}
+                               **score_segmentation(seg, reg_lab, band, agree)}
         if ions_csv:
             import csv
             from msi_explorer._targeted import batch_ion_images
@@ -304,7 +309,7 @@ def run(he_path, imzml, out, roi_mask=None, regions=None, ions_csv=None,
             imgs = batch_ion_images(sess.spectra, sess.coordinates, mz, 5.0,
                                     unit="ppm", shape=shape)
             rep["enrichment"] = enrichment(imgs, [r["name"] for r in rows],
-                                           reg_lab, msi_mask)
+                                           reg_lab, agree)
     with open(base + ".json", "w", encoding="utf-8") as fh:
         json.dump(rep, fh, indent=1)
     write_md(base + ".md", rep)
@@ -331,7 +336,11 @@ def write_md(path, rep):
          f"- Sensitivity: Dice falls to {g['dice_if_shifted_3px']} for a "
          f"3-pixel shift and {g['dice_if_rotated_3deg']} for a 3-degree "
          "rotation, so a border band of about 3 pixels is excluded in the "
-         "scoring.", ""]
+         "scoring.",
+         f"- Scoring uses pixels that are tissue in both sources: "
+         f"{g['scoring_mask_pixels']} pixels; "
+         f"{g['msi_mask_pixels_outside_he']} MSI-mask pixels lie outside the "
+         "warped HE silhouette and are not scored.", ""]
     if "segmentation" in rep:
         s = rep["segmentation"]
         L += ["## Segmentation versus painted regions", "",

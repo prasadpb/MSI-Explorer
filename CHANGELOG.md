@@ -3,6 +3,7 @@
 ## 2.0.0a1 (unreleased)
 
 ### Added / fixed (unreleased)
+- Benchmark tool fixes after the first real-data run: robust tissue mask (+ `--roi-mask`, editable mask PNG), prominence replaces the inflated SNR, pixel evidence with noise from side bands, isobaric-neighbour flags (resolving power `--rp`), mass error versus m/z with quadratic fit, D natural-abundance baseline for labelled families. `docs/verification_status.md`.
 - `tools/benchmark_database.py`: benchmark a curated ion database against a dataset (detection, ppm error, SNR, background-corrected images, tissue mask, spatial class, labelled isotopologue families); `docs/datasets.md`.
 - Speed: whole-dataset mean spectrum memoised on the data store (invalidated when content changes; was recomputed per tool call, ~22 s on 2.6 GB); segment markers use one sparse group-sum (segmentation ~3.5x faster on a 30k-pixel synthetic profile set). GUI true-mean cache now also keyed by processing steps (was stale after noise reduction).
 - Databases: `.xlsx` files (first sheet; `pip install "msi-explorer[xlsx]"`) can be dropped in the database folder; tabs/stray blanks in cells are cleaned; deuterium (`D`) is accepted in formulas (labelled benchmark databases). Legacy `.xls` gives a clear message.

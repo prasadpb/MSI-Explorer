@@ -264,7 +264,11 @@ def run(he_path, imzml, out, roi_mask=None, regions=None, ions_csv=None,
     ax[0].set_title("HE")
     wr = warp(rgb, shape, p, 1)
     ax[1].imshow(np.clip(wr, 0, 1))
-    ax[1].contour(msi_mask, [0.5], colors="lime", linewidths=1)
+    from scipy import ndimage as ndi        # outline without matplotlib's
+    edge = msi_mask & ~ndi.binary_erosion(msi_mask)   # contour (contourpy)
+    rgba = np.zeros(msi_mask.shape + (4,))
+    rgba[edge] = (0.0, 1.0, 0.0, 1.0)
+    ax[1].imshow(rgba)
     ax[1].set_title(f"HE on MSI grid, MSI mask outline (Dice {reg['dice']})")
     for a in ax:
         a.axis("off")

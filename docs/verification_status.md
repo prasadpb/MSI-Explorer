@@ -35,3 +35,15 @@ table whenever a run adds evidence. Last real-data runs: `audit_dataset.py`,
    pelvis / capsule) to score spatial classes and segmentation.
 3. A second section or replicate to estimate section-to-section variance.
 4. A paired optical image for registration.
+
+## Anatomy benchmark (tools/benchmark_anatomy.py)
+
+Registers an HE serial section to the MSI grid (silhouette, similarity
+transform) and, once regions are painted on the warped HE, scores the
+segmentation (ARI, NMI, per-region Dice, border band excluded) and the per-region
+enrichment of detected ions. Verified on simulated geometry (recovers scale,
+rotation; scoring on a known split). On the real kidney HE thumbnail
+(503 x 773 px, no scale) the silhouette registers to the MSI tissue mask with
+Dice 0.97; interior agreement (central band, hilum) was checked by eye only.
+Colour clustering of the thumbnail does not separate cortex from medulla, so
+regions must be painted by a person; they are an approximate reference.

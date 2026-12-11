@@ -217,6 +217,60 @@ def _window_sums(mz, inten, mz_start, int_start, length, lo, hi, out):
             out[k, i] = s
 
 
+@njit(parallel=True, cache=True)
+def _apex_centroid(mz, inten, mz_start, int_start, length, lo, hi, frac,
+                   out_mz, out_int, out_edge):
+    """Per spectrum: apex in [lo, hi] and the intensity-weighted centroid of
+    the contiguous points >= frac * apex around it (NaN if no signal)."""
+    for i in prange(length.shape[0]):
+        m0 = mz_start[i]
+        i0 = int_start[i]
+        ln = length[i]
+        a = _lower(mz, m0, ln, lo)
+        b = _upper(mz, m0, ln, hi)
+        out_mz[i] = np.nan
+        out_int[i] = 0.0
+        out_edge[i] = False
+        if b <= a:
+            continue
+        k = a
+        for j in range(a, b):
+            if inten[i0 + j] > inten[i0 + k]:
+                k = j
+        mx = inten[i0 + k]
+        if mx <= 0:
+            continue
+        left = k
+        while left - 1 >= 0 and inten[i0 + left - 1] >= frac * mx:
+            left -= 1
+        right = k
+        while right + 1 < ln and inten[i0 + right + 1] >= frac * mx:
+            right += 1
+        sw = 0.0
+        sm = 0.0
+        for j in range(left, right + 1):
+            w = inten[i0 + j]
+            sw += w
+            sm += w * mz[m0 + j]
+        out_mz[i] = sm / sw
+        out_int[i] = mx
+        out_edge[i] = (left < a) or (right >= b)
+
+
+def apex_centroids(store, lo, hi, frac=0.5):
+    """Apex intensity, centroid m/z and a "peak touches the window edge" flag
+    for every spectrum (window ``lo <= m/z <= hi``)."""
+    n = len(store)
+    out_mz = np.full(n, np.nan)
+    out_int = np.zeros(n)
+    out_edge = np.zeros(n, dtype=np.bool_)
+    if n:
+        _apex_centroid(store.mz, store.inten, store.mz_start,
+                       store.int_start, store.length, float(lo), float(hi),
+                       float(frac), out_mz, out_int, out_edge)
+    return out_mz, out_int, out_edge
+
+
 @njit(cache=True)
 def _bin_index(edges, x):
     lo, hi = 0, edges.shape[0]

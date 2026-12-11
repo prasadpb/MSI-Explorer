@@ -29,9 +29,9 @@ For every database entry (m/z, name, formula) the tool reports
 * mass accuracy versus m/z: robust quadratic fit and per-range medians of the
   error of unambiguous, prominent ions
 
-Tissue mask (heuristic, stated in the report): each detected ion image is
-scaled by its 99th percentile (clip at 1), summed, Otsu-thresholded, opened,
-holes filled, small objects removed. ``--roi-mask file`` (.npy or .png,
+Tissue mask (heuristic, stated in the report): for every pixel the fraction
+of detected ions that are above their noise threshold, Otsu-thresholded,
+opened, holes filled, small objects removed. ``--roi-mask file`` (.npy or .png,
 white/True = tissue, same size as the image) replaces it with your own mask.
 The mask is written as ``*_mask.png`` so it can be corrected and fed back.
 The report lists database names and m/z but NO file names/paths and no pixel
@@ -130,16 +130,26 @@ def family(name):
     return (m.group(1), int(m.group(2))) if m else (None, None)
 
 
-def build_tissue_mask(net, det_idx, acquired):
-    """Tissue mask from detected-ion images (heuristic); see module doc."""
+def build_tissue_mask(net, det_idx, acquired, noise_thr=None):
+    """Tissue mask from detected-ion images (heuristic); see module doc.
+
+    Score per pixel = fraction of the (broadly detected) ions that are above
+    their noise threshold there. A count cannot be dominated by a few hot
+    spots (the previous sum of normalised images was), and off-tissue pixels
+    have almost no ion above noise.
+    """
     from scipy import ndimage as ndi
 
+    ions = [i for i in det_idx
+            if (net[i][acquired] > (0 if noise_thr is None
+                                    else noise_thr[i])).mean() > 0.05]
+    if not ions:
+        return acquired.copy(), 0.0
     score = np.zeros(acquired.shape)
-    for i in det_idx:
-        im = net[i]
-        hi = np.percentile(im[acquired], 99)
-        if hi > 0:
-            score += np.clip(im / hi, 0, 1)
+    for i in ions:
+        thr = 0.0 if noise_thr is None else noise_thr[i]
+        score += (net[i] > thr)
+    score /= len(ions)
     thr = otsu(score[acquired])
     mask = acquired & (score > thr)
     mask = ndi.binary_opening(mask, iterations=1)
@@ -247,6 +257,7 @@ def run(imzml, dbpath, out, tol=5.0, snr_min=3.0, sideband_ppm=30.0,
         thr = 3 * sigma * np.sqrt(1.5) if sigma > 0 else 0.0
         d = diff[i][acquired]
         r["n_pixels_above_noise"] = int((d > thr).sum())
+        r["_noise_thr"] = float(thr)
         r["detected"] = bool(
             r["ppm"] is not None and abs(r["ppm"]) <= tol
             and r["snr"] >= snr_min
@@ -303,11 +314,12 @@ def run(imzml, dbpath, out, tol=5.0, snr_min=3.0, sideband_ppm=30.0,
         tissue = load_roi_mask(roi_mask, shape) & acquired
         rep["tissue_mask"] = {"method": "user-supplied ROI mask"}
     elif n_det >= 3:
-        tissue, thr = build_tissue_mask(net, det_idx, acquired)
+        tissue, thr = build_tissue_mask(
+            net, det_idx, acquired, [r["_noise_thr"] for r in rows])
         rep["tissue_mask"] = {
-            "method": "sum of detected ion images (each / its 99th "
-                      "percentile, clipped), Otsu, opening, hole fill, "
-                      "objects < 200 px removed"}
+            "method": "per-pixel fraction of detected ions above their "
+                      "noise threshold, Otsu, opening, hole fill, small "
+                      "objects removed"}
     else:
         tissue = acquired
         rep["tissue_mask"] = {"method": "all acquired pixels (too few "
@@ -368,6 +380,8 @@ def run(imzml, dbpath, out, tol=5.0, snr_min=3.0, sideband_ppm=30.0,
             "detected": [bool(d[k]["detected"]) for k in ks]})
     rep["labelled_families"] = fam_out
     rep["elapsed_s"] = round(time.perf_counter() - t0, 1)
+    for r in rows:
+        r.pop("_noise_thr", None)
     rep["rows"] = rows
 
     os.makedirs(out, exist_ok=True)
@@ -431,7 +445,14 @@ def write_md(path, rep):
         L += [f"{acc['n_used']} unambiguous prominent ions; robust SD "
               f"{acc['raw_robust_sd_ppm']:.2f} ppm raw -> "
               f"{acc['residual_robust_sd_ppm']:.2f} ppm after a quadratic "
-              f"fit (coefficients {acc['quadratic_ppm_vs_mz']}).", "",
+              f"fit (coefficients {acc['quadratic_ppm_vs_mz']}). "
+              + ("The fit reduces the scatter: a smooth recalibration "
+                 "would help."
+                 if acc['residual_robust_sd_ppm'] < 0.9 * acc[
+                     'raw_robust_sd_ppm'] else
+                 "The fit does NOT reduce the scatter: the error is not a "
+                 "smooth function of m/z, so a polynomial recalibration "
+                 "would not help; look at the per-range medians."), "",
               "| m/z range | n | median error (ppm) |", "|---|---|---|"]
         for k, v in acc["by_range"].items():
             L.append(f"| {k} | {v['n']} | {v['median_ppm']:.2f} |")

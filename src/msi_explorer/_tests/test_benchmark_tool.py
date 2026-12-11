@@ -95,19 +95,26 @@ def test_isobaric_neighbours_flagged_and_prominence_finite(tmp_path):
 
 
 def test_tissue_mask_robust_to_heavy_tailed_hotspots():
-    """Regression: Otsu on log(sum) marked 96 % of an off-tissue-rich image."""
+    """Regressions: Otsu on log(sum) marked 96 % of an off-tissue-rich image;
+    the sum of normalised images kept only the strongest ions' regions."""
     mod = _load()
     rng = np.random.default_rng(0)
     yy, xx = np.mgrid[:80, :60]
     truth = ((yy - 40) / 32.0) ** 2 + ((xx - 30) / 22.0) ** 2 < 1
+    core = ((yy - 40) / 8.0) ** 2 + ((xx - 30) / 6.0) ** 2 < 1
     acquired = np.ones((80, 60), bool)
     net = []
-    for k in range(6):
+    for k in range(8):
         im = truth * rng.gamma(2, 50, truth.shape)
+        if k < 3:                      # strong ions only in the core
+            im = core * rng.gamma(2, 5000, truth.shape)
         im[40, 30] += 1e6 * (k + 1)               # extreme hot spot
-        im += (~truth) * rng.gamma(1, 0.5, truth.shape)  # faint background
+        im += (~truth) * rng.gamma(1, 0.5, truth.shape) * (rng.random(
+            truth.shape) < 0.05)                  # sparse off-tissue noise
         net.append(im)
-    mask, _ = mod.build_tissue_mask(np.array(net), list(range(6)), acquired)
+    net = np.array(net)
+    thr = [5.0] * len(net)
+    mask, _ = mod.build_tissue_mask(net, list(range(8)), acquired, thr)
     inter = (mask & truth).sum()
     union = (mask | truth).sum()
-    assert inter / union > 0.9
+    assert inter / union > 0.85

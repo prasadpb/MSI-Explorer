@@ -178,6 +178,47 @@ def load_roi_mask(path, shape):
     return m
 
 
+def pixel_counts(spectra, coords, shape, acquired, targets, tol,
+                 sideband_ppm, chunk=60):
+    """Number of acquired pixels above 3 SD (noise from the side bands) for
+    each target; no images are kept (decoys)."""
+    from msi_explorer._targeted import batch_ion_images
+
+    out = np.zeros(len(targets), dtype=int)
+    offs = (1 - sideband_ppm * 1e-6, 1.0, 1 + sideband_ppm * 1e-6)
+    for a in range(0, len(targets), chunk):
+        t = np.asarray(targets[a:a + chunk], float)
+        st = np.concatenate([batch_ion_images(spectra, coords, t * o, tol,
+                                              "ppm", shape) for o in offs])
+        n = len(t)
+        lo, ce, up = st[:n], st[n:2 * n], st[2 * n:]
+        for i in range(n):
+            ds = (lo[i] - up[i])[acquired]
+            sig = 1.4826 * np.median(np.abs(ds - np.median(ds))) / np.sqrt(2)
+            thr = 3 * sig * np.sqrt(1.5) if sig > 0 else 0.0
+            d = (ce[i] - (lo[i] + up[i]) / 2)[acquired]
+            out[a + i] = int((d > thr).sum())
+    return out
+
+
+def make_decoys(mzs, per_entry, rng, min_ppm=40.0, max_ppm=300.0,
+                avoid_ppm=25.0):
+    """Decoy m/z values: random offsets of +/-(min..max) ppm from each entry,
+    at least ``avoid_ppm`` from every database m/z (so a real entry is not
+    mistaken for a decoy)."""
+    mzs = np.asarray(mzs, float)
+    out = []
+    for m in mzs:
+        got = 0
+        while got < per_entry:
+            u = rng.uniform(min_ppm, max_ppm) * rng.choice([-1, 1])
+            c = m * (1 + u * 1e-6)
+            if np.min(np.abs(mzs - c) / c * 1e6) > avoid_ppm:
+                out.append(c)
+                got += 1
+    return np.array(out)
+
+
 def run(imzml, dbpath, out, tol=5.0, snr_min=3.0, sideband_ppm=30.0,
         search_ppm=10.0, seed=0, rp=120000.0, min_pixels=100,
         roi_mask=None, log=print):
@@ -235,6 +276,27 @@ def run(imzml, dbpath, out, tol=5.0, snr_min=3.0, sideband_ppm=30.0,
     rep["database"]["n_with_isobaric_neighbours"] = sum(
         bool(r["interferers"]) for r in rows)
 
+    # target-decoy: how often does a random m/z pass the same rules?
+    rng = np.random.default_rng(seed)
+    per_entry = 4
+    acquired0 = _patterns.tissue_mask(coords, shape)
+    decoys = make_decoys([r["mz"] for r in rows], per_entry, rng)
+    dec = [mean_spectrum_evidence(mz, mean, float(m), search_ppm)
+           for m in decoys]
+    dec_px = pixel_counts(spectra, coords, shape, acquired0, decoys, tol,
+                          sideband_ppm)
+    mass_ok = np.array([d["ppm"] is not None and abs(d["ppm"]) <= tol
+                        for d in dec])
+    prom_ok = np.array([d["snr"] >= snr_min for d in dec])
+    pix_ok = dec_px >= min_pixels
+    rep["decoys"] = {
+        "n_decoys": int(len(decoys)),
+        "pass_mass_and_pixels": float((mass_ok & pix_ok).mean()),
+        "pass_all_criteria": float((mass_ok & pix_ok & prom_ok).mean()),
+        "note": "decoys are random m/z 40-300 ppm from an entry and >= 25 "
+                "ppm from every entry; a real peak can still sit there, so "
+                "the rates are upper bounds of the false-detection rate"}
+
     # images: centre, lower and upper side band
     targets = np.array([r["mz"] for r in rows])
     offs = (1 - sideband_ppm * 1e-6, 1.0, 1 + sideband_ppm * 1e-6)
@@ -258,10 +320,10 @@ def run(imzml, dbpath, out, tol=5.0, snr_min=3.0, sideband_ppm=30.0,
         d = diff[i][acquired]
         r["n_pixels_above_noise"] = int((d > thr).sum())
         r["_noise_thr"] = float(thr)
-        r["detected"] = bool(
-            r["ppm"] is not None and abs(r["ppm"]) <= tol
-            and r["snr"] >= snr_min
-            and r["n_pixels_above_noise"] >= min_pixels)
+        mass_pix = bool(r["ppm"] is not None and abs(r["ppm"]) <= tol
+                        and r["n_pixels_above_noise"] >= min_pixels)
+        r["supported"] = mass_pix          # mass + pixel evidence only
+        r["detected"] = bool(mass_pix and r["snr"] >= snr_min)
     det_idx = [i for i, r in enumerate(rows) if r["detected"]]
     ppms = np.array([rows[i]["ppm"] for i in det_idx])
     n_det = len(det_idx)
@@ -275,6 +337,13 @@ def run(imzml, dbpath, out, tol=5.0, snr_min=3.0, sideband_ppm=30.0,
         if ppms.size else None,
         "criterion": f"|error| <= {tol} ppm, prominence >= {snr_min}, "
                      f">= {min_pixels} pixels > 3 SD above the side bands"}
+    n_sup = sum(r["supported"] for r in rows)
+    d = rep["decoys"]
+    rep["detection"]["n_supported_mass_and_pixels"] = n_sup
+    rep["detection"]["est_false_detections_all_criteria"] = (
+        d["pass_all_criteria"] * len(rows))
+    rep["detection"]["est_false_detections_mass_and_pixels"] = (
+        d["pass_mass_and_pixels"] * len(rows))
     log(f"detected {n_det}/{len(rows)}; median error "
         f"{rep['detection']['median_ppm']} ppm")
 
@@ -337,6 +406,7 @@ def run(imzml, dbpath, out, tol=5.0, snr_min=3.0, sideband_ppm=30.0,
         mof = float(im[off].mean()) if off.any() else float("nan")
         r["on_off_ratio"] = (mon / mof if mof > 0 else
                              (float("inf") if mon > 0 else float("nan")))
+        r["background_like"] = bool(r["on_off_ratio"] < 3.0)
 
     # spatial classes of detected ions (same engine as the GUI)
     classes = {}
@@ -392,8 +462,8 @@ def run(imzml, dbpath, out, tol=5.0, snr_min=3.0, sideband_ppm=30.0,
     with open(base + ".csv", "w", newline="", encoding="utf-8") as fh:
         cols = ["name", "formula", "mz", "detected", "ppm",
                 "ppm_after_quadratic", "snr", "apex", "n_pixels_above_noise",
-                "net_total_on_tissue", "tissue_pixel_fraction_positive",
-                "on_off_ratio", "pattern", "pattern_margin", "fwhm_ppm",
+                "net_total_on_tissue", "tissue_pixel_fraction_positive", "supported",
+                "on_off_ratio", "background_like", "pattern", "pattern_margin", "fwhm_ppm",
                 "interferers"]
         w = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
         w.writeheader()
@@ -426,6 +496,14 @@ def write_md(path, rep):
          "rows)",
          f"- Detected: **{det['n_detected']} / {det['n_tested']}** "
          f"({det['fraction']:.0%}); criterion: {det['criterion']}",
+         f"- Target-decoy ({rep['decoys']['n_decoys']} decoys): "
+         f"{rep['decoys']['pass_all_criteria']:.1%} of decoys pass all "
+         f"criteria (about {det['est_false_detections_all_criteria']:.1f} "
+         f"false detections expected among {det['n_tested']} entries); "
+         f"mass + pixel evidence alone: {det['n_supported_mass_and_pixels']} "
+         f"entries, decoy rate {rep['decoys']['pass_mass_and_pixels']:.1%} "
+         f"(about {det['est_false_detections_mass_and_pixels']:.1f} "
+         "expected false)",
          f"- of which without isobaric database neighbours (within 2 FWHM): "
          f"{det['n_detected_without_isobaric_neighbours']}; entries with "
          f"neighbours overall: {rep['database']['n_with_isobaric_neighbours']}",
@@ -493,6 +571,13 @@ def write_md(path, rep):
         if r["detected"] and r["interferers"]:
             L.append(f"| {r['name']} | {r['mz']:.4f} | {r['ppm']:.2f} | "
                      f"{'; '.join(r['interferers'])} |")
+    bg = [r for r in rep["rows"] if r["detected"] and r.get("background_like")]
+    L += ["", "## Detected but background-like (tissue / off-tissue < 3)", "",
+          "Signal off tissue is within a factor 3 of on tissue: matrix, "
+          "background or delocalised analyte; not tissue-specific "
+          "evidence.", "",
+          ", ".join(f"{r['name']} ({r['on_off_ratio']:.1f})" for r in bg)
+          or "none"]
     L += ["", "## Detected (top 40 by net signal on tissue)", "",
           "| name | m/z | ppm | prominence | on/off | pattern |",
           "|---|---|---|---|---|---|"]

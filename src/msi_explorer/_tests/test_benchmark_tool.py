@@ -118,3 +118,24 @@ def test_tissue_mask_robust_to_heavy_tailed_hotspots():
     inter = (mask & truth).sum()
     union = (mask | truth).sum()
     assert inter / union > 0.85
+
+
+def test_decoys_avoid_entries_and_rate_is_reported(tmp_path):
+    mod = _load()
+    rng = np.random.default_rng(0)
+    entries = np.array([MZ_CORE, MZ_RIM, MZ_ALL])
+    dec = mod.make_decoys(entries, 5, rng)
+    assert len(dec) == 15
+    for d in dec:
+        assert np.min(np.abs(entries - d) / d * 1e6) > 25
+    f = write_dataset(tmp_path / "d.imzML", nx=20, ny=12)
+    db = tmp_path / "db.csv"
+    with open(db, "w", newline="") as fh:
+        w = csv.writer(fh)
+        for m, n in zip(entries, ("a", "b", "c")):
+            w.writerow([m, n, "C3H6O3"])
+    rep, base = mod.run(f, str(db), str(tmp_path / "o"), min_pixels=10,
+                        log=lambda *_: 0)
+    assert rep["decoys"]["n_decoys"] == 12
+    assert 0 <= rep["decoys"]["pass_all_criteria"] <= 1
+    assert "Target-decoy" in open(base + ".md", encoding="utf-8").read()

@@ -58,7 +58,11 @@ def he_silhouette(rgb):
     from skimage import color, filters, morphology
     sat = color.rgb2hsv(rgb)[..., 1]
     m = sat > 0.8 * filters.threshold_otsu(sat)
-    m = morphology.remove_small_objects(m, max_size=max(50, m.size // 500))
+    lab0, n0 = ndi.label(m)             # drop small objects (version-proof)
+    if n0:
+        sz = ndi.sum(m, lab0, range(1, n0 + 1))
+        small = max(50, m.size // 500)
+        m = np.isin(lab0, 1 + np.flatnonzero(sz > small))
     m = ndi.binary_fill_holes(morphology.closing(m, morphology.disk(5)))
     lab, n = ndi.label(m)
     if n > 1:

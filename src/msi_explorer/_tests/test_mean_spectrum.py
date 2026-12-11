@@ -66,3 +66,21 @@ def test_example_file_total_matches_sum_divided_by_pixels():
     assert n == 9
     total = sum(float(np.sum(s[1])) for s in spectra)
     assert float(mean.sum()) == pytest.approx(total / 9)
+
+
+def test_whole_dataset_mean_is_memoised_and_invalidated(tmp_path):
+    import numpy as np
+    from msi_explorer._maldi_ms_data import Maldi_MS
+    from msi_explorer._mean_spectrum import mean_spectrum
+    from .llm_fixtures import write_dataset
+
+    ms = Maldi_MS(write_dataset(tmp_path / "m.imzML", nx=8, ny=6))
+    st = ms.get_all_spectra()
+    mz1, m1, n1 = mean_spectrum(st)
+    assert st._mean_cache[1][2] == n1
+    m1[:] = -1                                   # caller mutation is harmless
+    mz2, m2, _ = mean_spectrum(st)
+    assert m2.max() > 0
+    st.inten[:] = st.inten * 2                   # in-place change: new result
+    _, m3, _ = mean_spectrum(st)
+    assert np.allclose(m3, 2 * m2)

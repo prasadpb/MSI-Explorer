@@ -1357,18 +1357,24 @@ class SelectionWindow(QWidget):
         )
         self.plot_spectrum(spectrum, title)
 
+    def _mean_key(self):
+        """Cache key of the true mean spectrum: normalization AND processing
+        steps (noise reduction / hotspot removal also change the spectrum)."""
+        ms = self.ms_object
+        return (ms.norm_type, repr(list(getattr(ms, "processing_log", []))))
+
     def calculate_true_mean_spectrum(self):
         """
         Calculates the true mean spectrum if necessary, then calls for the spectrum to be displayed
         """
-        if not self.ms_object.norm_type in self.mean_spectra:
+        if self._mean_key() not in self.mean_spectra:
             print("calculating..")
             worker = get_true_mean_spec(self.ms_object)
             worker.returned.connect(self.display_true_mean_spectrum)
             worker.start()
         else:
             print("using existing spectrum")
-            spectrum = self.mean_spectra[self.ms_object.norm_type]
+            spectrum = self.mean_spectra[self._mean_key()]
             normalized = f"Normalized ({self.ms_object.norm_type})"
             title = (
                 f"{normalized if self.ms_object.is_norm else 'Original'} "
@@ -1387,7 +1393,7 @@ class SelectionWindow(QWidget):
             true mean spectrum
         """
         spectrum = np.asarray(spectrum)
-        self.mean_spectra[self.ms_object.norm_type] = spectrum
+        self.mean_spectra[self._mean_key()] = spectrum
         self.current_spectrum = spectrum
         normalized = f"Normalized ({self.ms_object.norm_type})"
         title = (

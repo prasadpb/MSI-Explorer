@@ -3,6 +3,8 @@
 ## 2.0.0a1 (unreleased)
 
 ### Added / fixed (unreleased)
+- `tools/benchmark_database.py`: benchmark a curated ion database against a dataset (detection, ppm error, SNR, background-corrected images, tissue mask, spatial class, labelled isotopologue families); `docs/datasets.md`.
+- Speed: whole-dataset mean spectrum memoised on the data store (invalidated when content changes; was recomputed per tool call, ~22 s on 2.6 GB); segment markers use one sparse group-sum (segmentation ~3.5x faster on a 30k-pixel synthetic profile set). GUI true-mean cache now also keyed by processing steps (was stale after noise reduction).
 - Databases: `.xlsx` files (first sheet; `pip install "msi-explorer[xlsx]"`) can be dropped in the database folder; tabs/stray blanks in cells are cleaned; deuterium (`D`) is accepted in formulas (labelled benchmark databases). Legacy `.xls` gives a clear message.
 - Several datasets in one session: short tags (`@TAG`) in layer names, dataset selector, Datasets and Compare windows, per-dataset state (see `docs/multi_dataset.md`).
 - Chat agent: `top_peaks` tool (most intense mean-spectrum peaks with coverage); local / OpenAI-compatible provider (Ollama, LM Studio, vLLM, gateways), no key needed locally; privacy banner shows whether the server is local.

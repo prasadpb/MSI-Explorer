@@ -13,6 +13,15 @@ def _merge(mz_a, sum_a, mz_b, sum_b):
     return keys, np.bincount(inv, weights=s, minlength=len(keys))
 
 
+def _fingerprint(store, decimals):
+    """Cheap identity of a PeakStore's content (size + strided checksum)."""
+    inten = np.asarray(store.inten)
+    step = max(1, inten.size // 4099)
+    return (decimals, len(store), int(inten.size),
+            float(np.sum(inten[::step], dtype=np.float64)),
+            float(inten.max()) if inten.size else 0.0)
+
+
 def mean_spectrum(spectra, indices=None, decimals=4, chunk=256):
     """
     Mean spectrum over pixels.
@@ -47,8 +56,22 @@ def mean_spectrum(spectra, indices=None, decimals=4, chunk=256):
         if no pixel is selected
     """
     if isinstance(spectra, PeakStore):
+        key = None
+        if indices is None:
+            # whole-dataset mean is expensive (~20 s for 2.6 GB) and asked for
+            # repeatedly (top peaks, isotope check, compare, GUI): memoise on
+            # the store, invalidated when its content changes
+            key = _fingerprint(spectra, decimals)
+            hit = getattr(spectra, "_mean_cache", None)
+            if hit is not None and hit[0] == key:
+                mz, mean, n = hit[1]
+                return mz.copy(), mean.copy(), n
         try:
-            return _fast_mean(spectra, indices, decimals)
+            res = _fast_mean(spectra, indices, decimals)
+            if key is not None:
+                spectra._mean_cache = (key, (res[0].copy(), res[1].copy(),
+                                             res[2]))
+            return res
         except ValueError as exc:
             if "ROI is empty" in str(exc):
                 raise

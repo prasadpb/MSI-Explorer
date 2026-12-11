@@ -402,22 +402,36 @@ def segment_markers(feat, labels, top_n=5, min_coverage=0.2):
     list of dict(segment, mz, mean_in, mean_out, log2_fc, coverage_in,
     coverage_out, n_pixels)
     """
-    X = feat.X.tocsc()
+    # one sparse group-sum for all segments (rows stay CSR: no CSR->CSC
+    # conversion of the full matrix, which dominated the run time)
+    X = feat.X.tocsr()
     nz = X.copy()
     nz.data = np.ones_like(nz.data)
     eps = 1e-3 * float(X.data.mean()) if X.nnz else 1e-12
+    segs = [s for s in np.unique(labels) if s > 0]
+    n_all = len(labels)
+    if not segs:
+        return []
+    index = {int(sg): i for i, sg in enumerate(segs)}
+    sel = np.flatnonzero(np.isin(labels, segs))
+    group = sparse.csr_matrix(
+        (np.ones(sel.size), ([index[int(labels[i])] for i in sel], sel)),
+        shape=(len(segs), n_all))
+    sum_x = np.asarray((group @ X).todense())
+    sum_nz = np.asarray((group @ nz).todense())
+    tot_x = np.asarray(X.sum(axis=0)).ravel()
+    tot_nz = np.asarray(nz.sum(axis=0)).ravel()
     rows = []
-    for seg in [s for s in np.unique(labels) if s > 0]:
-        inside = labels == seg
-        n_in, n_out = int(inside.sum()), int((~inside).sum())
+    for seg in segs:
+        g = index[int(seg)]
+        n_in = int((labels == seg).sum())
+        n_out = n_all - n_in
         if n_in == 0 or n_out == 0:
             continue
-        w_in = sparse.csr_matrix(inside.astype(float))
-        w_out = sparse.csr_matrix((~inside).astype(float))
-        mean_in = np.asarray((w_in @ X).todense()).ravel() / n_in
-        mean_out = np.asarray((w_out @ X).todense()).ravel() / n_out
-        cov_in = np.asarray((w_in @ nz).todense()).ravel() / n_in
-        cov_out = np.asarray((w_out @ nz).todense()).ravel() / n_out
+        mean_in = sum_x[g] / n_in
+        mean_out = (tot_x - sum_x[g]) / n_out
+        cov_in = sum_nz[g] / n_in
+        cov_out = (tot_nz - sum_nz[g]) / n_out
         lfc = np.log2((mean_in + eps) / (mean_out + eps))
         cand = np.flatnonzero(cov_in >= min_coverage)
         for j in cand[np.argsort(-lfc[cand], kind="stable")][:top_n]:

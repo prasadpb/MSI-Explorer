@@ -144,3 +144,27 @@ def test_grid_connectivity_neighbours():
     c8 = seg.grid_connectivity(rows, cols, (6, 6), eight=True)
     assert c4.nnz == 4 and c8.nnz == 6       # (0,0)-(1,1) only with 8
     assert (c8 != c8.T).nnz == 0
+
+
+def test_segment_markers_match_dense_reference():
+    import numpy as np
+    from scipy import sparse
+    from types import SimpleNamespace
+    from msi_explorer._segmentation import segment_markers
+
+    rng = np.random.default_rng(1)
+    dense = rng.gamma(1, 1, (60, 25)) * (rng.random((60, 25)) < 0.6)
+    labels = rng.integers(0, 4, 60)               # includes label 0
+    feat = SimpleNamespace(X=sparse.csc_matrix(dense),
+                           mz=np.linspace(100, 200, 25))
+    rows = segment_markers(feat, labels, top_n=25, min_coverage=0.0)
+    eps = 1e-3 * dense[dense > 0].mean()
+    for r in rows:
+        ins = labels == r["segment"]
+        j = int(np.argmin(abs(feat.mz - r["mz"])))
+        mi, mo = dense[ins, j].mean(), dense[~ins, j].mean()
+        assert np.isclose(r["mean_in"], mi) and np.isclose(r["mean_out"], mo)
+        assert np.isclose(r["log2_fc"], np.log2((mi + eps) / (mo + eps)))
+        assert np.isclose(r["coverage_in"], (dense[ins, j] > 0).mean())
+        assert np.isclose(r["coverage_out"], (dense[~ins, j] > 0).mean())
+    assert {r["segment"] for r in rows} == {1, 2, 3}

@@ -168,11 +168,13 @@ def _border_free(lab, band):
     return keep
 
 
-def score_segmentation(seg, regions, band=3):
+def score_segmentation(seg, regions, band=3, mask=None):
     """ARI / NMI and per-region best-matching segment on interior pixels."""
     from sklearn.metrics import (adjusted_rand_score,
                                  normalized_mutual_info_score)
     keep = _border_free(regions, band) & (seg > 0)
+    if mask is not None:
+        keep &= np.asarray(mask, bool)      # tissue pixels only
     a, b = regions[keep], seg[keep]
     out = {"n_pixels_scored": int(keep.sum()),
            "n_labelled": int((regions > 0).sum()),
@@ -277,6 +279,11 @@ def run(he_path, imzml, out, roi_mask=None, regions=None, ions_csv=None,
     plt.close(fig)
     big = warp(rgb, (shape[0] * up, shape[1] * up), _rescale(p, up), 1)
     mpimg.imsave(base + "_template.png", np.clip(big, 0, 1))
+    big_mask = np.kron(msi_mask, np.ones((up, up), bool))
+    edge = big_mask & ~ndi.binary_erosion(big_mask, iterations=2)
+    ref = np.clip(big, 0, 1).copy()
+    ref[edge] = (0.0, 1.0, 0.0)
+    mpimg.imsave(base + "_template_with_outline.png", ref)
     log("wrote registration overlay and painting template")
 
     if regions:
@@ -286,7 +293,7 @@ def run(he_path, imzml, out, roi_mask=None, regions=None, ions_csv=None,
                       shape=shape)
         seg = np.asarray(res.labels)
         rep["segmentation"] = {"k": k, "seed": seed,
-                               **score_segmentation(seg, reg_lab, band)}
+                               **score_segmentation(seg, reg_lab, band, msi_mask)}
         if ions_csv:
             import csv
             from msi_explorer._targeted import batch_ion_images

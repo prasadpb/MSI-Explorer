@@ -57,6 +57,7 @@ def test_regions_scoring_and_outputs(tmp_path):
                         log=lambda *_: 0)
     assert os.path.exists(base + "_registration.png")
     assert os.path.exists(base + "_template.png")
+    assert os.path.exists(base + "_template_with_outline.png")
     s = rep["segmentation"]
     assert s["ari"] > 0.9 and s["nmi"] > 0.9
     assert json.load(open(base + ".json"))["registration"]["dice"] > 0

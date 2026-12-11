@@ -22,6 +22,7 @@ from qtpy.QtWidgets import (
 )
 
 from ._datasets import layer_name
+from ._isobars import find_interferences
 from ._plot_utils import ppm_to_da
 from ._targeted import (
     batch_ion_images,
@@ -91,7 +92,17 @@ class TargetedWindow(QWidget):
         self.rank_by.addItems(["total intensity", "pixel coverage"])
         self.output = QComboBox()
         self.output.addItems(["One stack with slider", "One layer per ion"])
+        self.rp = QLineEdit("")
+        self.rp.setPlaceholderText("unknown")
+        self.rp.setValidator(QDoubleValidator(0.0, 1e8, 0))
+        self.rp.setToolTip(
+            "Resolving power at m/z 200 (e.g. 120000 for an Orbitrap at 120k;"
+            " scaled with 1/sqrt(m/z)). Used to flag database ions that "
+            "cannot be separated from a neighbour (isobars). Empty: only "
+            "neighbours within twice the tolerance are flagged."
+        )
         form.addRow("Tolerance (±)", tol_row)
+        form.addRow("Resolving power @200", self.rp)
         form.addRow("Show top N ions", self.top_n)
         form.addRow("Rank by", self.rank_by)
         form.addRow("Display as", self.output)
@@ -112,12 +123,19 @@ class TargetedWindow(QWidget):
         self.btn_run = QPushButton("Extract")
         self.btn_csv = QPushButton("Save table (CSV)")
         self.btn_images = QPushButton("Save images")
+        self.btn_error = QPushButton("Mass error…")
+        self.btn_error.setToolTip(
+            "Per-pixel mass error of the ion shown (map, histogram, error "
+            "vs intensity)."
+        )
+        self.btn_error.setEnabled(False)
+        self.btn_error.clicked.connect(self.open_mass_error)
         self.btn_csv.setEnabled(False)
         self.btn_images.setEnabled(False)
         self.btn_run.clicked.connect(self.run)
         self.btn_csv.clicked.connect(self.save_table)
         self.btn_images.clicked.connect(self.save_images)
-        for b in (self.btn_run, self.btn_csv, self.btn_images):
+        for b in (self.btn_run, self.btn_csv, self.btn_images, self.btn_error):
             buttons.addWidget(b)
         self.layout().addLayout(buttons)
 
@@ -191,9 +209,11 @@ class TargetedWindow(QWidget):
         dropped = len(order) - len(keep)
         self.images = images
         self.keep = keep
+        interference = self._interference()
         self.rows = table_rows(
             keep, self.targets, sel.modified_metabolites,
             sel.combobox_adduct.currentText(), total, coverage, self.n_pixels,
+            interference,
         )
         msg = f"{len(keep)} ion images shown"
         extra = []
@@ -212,14 +232,67 @@ class TargetedWindow(QWidget):
         sel.last_targeted = {"images": images[keep], "rows": self.rows}
         self.btn_csv.setEnabled(bool(self.rows))
         self.btn_images.setEnabled(bool(self.rows))
+        self.btn_error.setEnabled(bool(self.rows))
+        n_flag = sum(1 for r in self.rows if r.get("interference"))
+        if n_flag:
+            self.status.setText(
+                self.status.text() + f"; {n_flag} shown ions have "
+                "duplicates, isomers or isobaric neighbours in the database "
+                "(column 'interference' in the CSV): their image is a sum "
+                "over these species"
+            )
         if len(keep):
             self._show(images[keep])
 
     # ------------------------------------------------------------------
+    def _interference(self):
+        """key -> text, over ALL extracted targets (also those not shown)."""
+        ann = self.selection.modified_metabolites
+        entries = []
+        for key in self.targets:
+            for name, formula in (ann.get(key) or [("", "")]):
+                entries.append((float(key), key, name, formula))
+        try:
+            tol = float(self.tol.text().replace(",", "."))
+        except ValueError:
+            tol = 5.0
+        tol_ppm = tol if self.unit.currentText() == "ppm" else (
+            tol / max(np.median([e[0] for e in entries]), 1.0) * 1e6)
+        try:
+            rp = float(self.rp.text().replace(",", ".")) or None
+        except ValueError:
+            rp = None
+        found = find_interferences(
+            [e[0] for e in entries], [e[2] for e in entries],
+            [e[3] for e in entries], tol_ppm, rp)
+        out = {}
+        for e, f in zip(entries, found):
+            if f["text"]:
+                out[e[1]] = "; ".join(
+                    dict.fromkeys([out.get(e[1], "")] + [f["text"]])
+                ).strip("; ")
+        return out
+
+    def open_mass_error(self):
+        from ._mass_error_window import MassErrorWindow
+
+        viewer = self.selection.viewer
+        cur = 0
+        try:
+            cur = int(viewer.dims.current_step[0])
+        except Exception:
+            pass
+        self.mass_error_window = MassErrorWindow(
+            self.selection, [r["m/z"] for r in self.rows],
+            [self._label(i) for i in range(len(self.rows))], cur)
+        self.selection._tag_title(self.mass_error_window)
+        self.mass_error_window.show()
+
     def _label(self, i):
         r = self.rows[i]
         name = f" {r['name']}" if r["name"] else ""
-        return f"#{r['rank']} m/z {r['m/z']:.4f}{name}"
+        flag = " ⚠" if r.get("interference") else ""
+        return f"#{r['rank']} m/z {r['m/z']:.4f}{name}{flag}"
 
     def _show(self, stack):
         sel = self.selection

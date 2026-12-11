@@ -15,7 +15,8 @@ def test_tool_specs_are_valid_and_cover_plan():
     assert {"dataset_summary", "processing_state", "ion_image_stats",
             "targeted_extract", "segment", "scan_k", "spatial_patterns",
             "colocalization", "annotate_mz", "list_results",
-            "describe_result", "ion_image_excerpt", "top_peaks"} == names
+            "describe_result", "ion_image_excerpt", "top_peaks",
+            "mass_error", "interferences"} == names
     for s in specs:
         assert s["input_schema"]["type"] == "object"
         # no tool accepts a path or file name
@@ -208,3 +209,29 @@ def test_top_peaks_window_separation_and_errors(session):
     a = tools.run_tool(session, "top_peaks", {"n": 4})
     b = tools.run_tool(session, "top_peaks", {"n": 4})
     assert a.digest == b.digest and a.replayable
+
+
+def test_mass_error_tool_returns_statistics_only(session):
+    from msi_explorer.llm.privacy import contains_array_like
+    from msi_explorer.llm.tools import run_tool
+    from .llm_fixtures import MZ_CORE
+
+    out = run_tool(session, "mass_error", {"mz": MZ_CORE})
+    assert not out.error
+    assert not contains_array_like(out.result)
+    assert out.result["n_used"] > 0 and "caveat" in out.result
+    assert abs(out.result["median_ppm"]) < 1.0
+    bad = run_tool(session, "mass_error", {"mz": 5000.0})
+    assert bad.error
+
+
+def test_interferences_tool_flags_close_pair(session):
+    from msi_explorer.llm.tools import run_tool
+
+    out = run_tool(session, "interferences",
+                   {"mz_values": [217.0453, 217.0484, 300.0],
+                    "resolving_power_200": 120000})
+    assert not out.error
+    assert out.result["n_flagged"] == 2
+    ok = run_tool(session, "interferences", {"mz_values": [100.0, 300.0]})
+    assert ok.result["n_flagged"] == 0

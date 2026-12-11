@@ -218,3 +218,44 @@ def test_datasets_and_compare_windows(app, widget, tmp_path):
     assert "normalization" in (tmp_path / "cmp_settings.txt").read_text()
     cw.remove_layers()
     assert not [l for l in viewer.layers if l.metadata.get("compare")]
+
+
+def test_targeted_table_flags_interference_and_mass_error_window(widget):
+    from msi_explorer._targeted_window import TargetedWindow
+    from msi_explorer._mass_error_window import MassErrorWindow
+
+    w, viewer, sel = widget, widget.viewer, widget.selection_window
+    load(w, w._paths[0])
+    keys = [f"{MZ_CORE:.4f}", f"{MZ_ALL:.4f}", f"{MZ_ALL * (1 + 6e-6):.4f}"]
+    sel.modified_metabolites = {
+        keys[0]: [("core", "C6H12O6")],
+        keys[1]: [("all-a", "C3H6O3"), ("all-b", "C3H6O3")],   # isomers
+        keys[2]: [("near", "C4H8O3")],                          # isobar
+    }
+    sel.combobox_adduct.addItem("[M-H]-")
+    tw = TargetedWindow(sel)
+    tw.tol.setText("5")
+    tw.unit.setCurrentText("ppm")
+    tw.rp.setText("120000")
+    tw.targets = keys
+    assert tw._interference().get(keys[1])        # isomer at the same key
+    assert keys[0] not in tw._interference()
+    tw.n_pixels = sel.ms_object.num_spectra
+    tw.n_outside, tw.range_text = 0, "?"
+    imgs = np.ones((3, 10, 14))
+    tw._done(imgs)
+    by = {r["m/z"]: r for r in tw.rows}
+    assert "isomer" in by[float(keys[1])]["interference"]
+    assert "interference" in tw.rows[0]
+    assert tw.btn_error.isEnabled()
+    me = MassErrorWindow(sel, [MZ_CORE], ["core"], 0)
+    me.compute()
+    for _ in range(300):
+        QApplication.processEvents()
+        if me.btn.isEnabled() and "Computing" not in me.status.text():
+            break
+        import time
+        time.sleep(0.05)
+    assert "Median" in me.status.text() or "Only" in me.status.text()
+    assert any(l.metadata.get("kind") == "mass_error_ppm"
+               for l in viewer.layers)

@@ -20,7 +20,8 @@ from .. import _segmentation as seg
 from .._adducts import NEGATIVE, POSITIVE
 from .._plot_utils import in_range, ppm_to_da
 from .._summary import dataset_summary as _dataset_summary
-from .._targeted import batch_ion_images, rank_targets
+from .._isobars import find_interferences
+from .._targeted import batch_ion_images, mass_error_map, rank_targets
 from .privacy import sanitize
 
 ADDUCTS = sorted(set(POSITIVE) | set(NEGATIVE))
@@ -206,6 +207,44 @@ def t_targeted_extract(session, a):
     rid = session.add_result("targeted", obj, a, summary)
     summary["result_id"] = rid
     return summary
+
+
+def t_mass_error(session, a):
+    mz = a["mz"]
+    if not in_range(mz, session.mz_range):
+        raise ToolError("m/z outside the acquired range "
+                        f"{session.mz_range}")
+    res = mass_error_map(session.spectra, session.coordinates, mz,
+                         a["search_ppm"], session.shape)
+    out = dict(res["summary"])
+    out.update({
+        "processing": _processing(session)["order_of_operations"],
+        "normalization": session.ms.norm_type,
+        "caveat": "Per-pixel centroid error of the apex in the search "
+                  "window; truncated and weak peaks are excluded and "
+                  "counted. A shift may come from calibration, space "
+                  "charge, an isobaric neighbour or sample height, not "
+                  "from the ion identity. Values are relative to the "
+                  "given theoretical m/z."})
+    return out
+
+
+def t_interferences(session, a):
+    mzs = a["mz_values"]
+    found = find_interferences(mzs, tol_ppm=a["tolerance_ppm"],
+                               rp200=a.get("resolving_power_200"))
+    rows = [{"mz": float(m), "kind": f["kind"],
+             "neighbours": [{"mz": float(mzs[j]), "delta_ppm": round(d, 2),
+                             "relation": rel}
+                            for j, d, rel in f["neighbours"]]}
+            for m, f in zip(mzs, found) if f["kind"]]
+    return {"n_checked": len(mzs), "n_flagged": len(rows), "flagged": rows[:60],
+            "tolerance_ppm": a["tolerance_ppm"],
+            "resolving_power_at_200": a.get("resolving_power_200"),
+            "note": "Species whose m/z lies within twice the FWHM (or "
+                    "twice the tolerance if the resolving power is "
+                    "unknown) are not separable by m/z; an ion image at a "
+                    "flagged m/z is a sum over them."}
 
 
 def _marker_rows(markers, per_segment=5, cap=60):
@@ -556,6 +595,28 @@ TOOLS = {t.name: t for t in [
                                          1000.0),
                   "unit": {"type": "string", "enum": ["ppm", "Da"],
                            "default": "ppm"}}, ["mz"]), t_ion_image_stats),
+    Tool("mass_error",
+         "Per-pixel mass error of one ion (summary statistics, not the "
+         "image): median, robust SD, 5-95 % range, trend vs intensity and "
+         "position.",
+         _schema({"mz": _num_prop("theoretical m/z", minimum=1.0,
+                                  maximum=20000.0),
+                  "search_ppm": _num_prop("half-width of the apex search "
+                                          "window (ppm)", 10.0, 0.5,
+                                          1000.0)}, ["mz"]), t_mass_error),
+    Tool("interferences",
+         "Which of the given m/z values have a neighbour that cannot be "
+         "separated by m/z (duplicates, isobars) at the stated resolving "
+         "power.",
+         _schema({"mz_values": {"type": "array", "minItems": 1,
+                                "maxItems": MAX_TARGETS,
+                                "items": {"type": "number", "minimum": 1.0,
+                                          "maximum": 20000.0}},
+                  "tolerance_ppm": _num_prop("extraction tolerance", 5.0,
+                                             0.1, 1000.0),
+                  "resolving_power_200": _num_prop(
+                      "resolving power at m/z 200 (omit if unknown)",
+                      None, 100.0, 1e7)}, ["mz_values"]), t_interferences),
     Tool("targeted_extract",
          f"Extract ion images for up to {MAX_TARGETS} m/z values; stores "
          "them (result id) and returns per-ion totals and coverage.",

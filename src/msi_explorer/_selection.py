@@ -595,7 +595,7 @@ class SelectionWindow(QWidget):
     def on_dataset_activated(self):
         """After the active dataset changed: windows opened for the previous
         one are closed (they would act on the wrong data)."""
-        for name in ("targeted_window", "segmentation_window",
+        for name in ("targeted_window", "mass_error_window", "segmentation_window",
                      "patterns_window", "registration_window",
                      "online_window"):
             win = getattr(self, name, None)

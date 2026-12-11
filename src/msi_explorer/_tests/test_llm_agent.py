@@ -41,7 +41,7 @@ def test_multi_step_chain_and_logging(session):
     last = prov.requests[-1]["messages"][-1]
     assert last["role"] == "user" and last["content"][0]["type"] == "tool_result"
     assert prov.requests[0]["system"] == SYSTEM_PROMPT
-    assert len(prov.requests[0]["tools"]) == 13
+    assert len(prov.requests[0]["tools"]) == 15
 
 
 def test_parallel_calls_and_unknown_tool_recovery(session):

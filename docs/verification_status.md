@@ -22,6 +22,7 @@ table whenever a run adds evidence. Last real-data runs: `audit_dataset.py`,
 | spatial patterns / co-localization | S | **-** | thresholds tuned on simulated data; real run used a wrong mask (96 % "tissue"); rim-enhanced real ions fell into "heterogeneous". Needs a tissue mask and labelled examples |
 | isotope / adduct checks | R | - | formulas tested; real isotope ratios not compared |
 | labelled-isotopologue distributions | - | S | benchmark reports raw MIDs; isobaric interference with other database entries found (e.g. glucose+Cl D7 vs acetyl-tyrosine) |
+| mass error map, interference flags | R (known drift / known pairs) | - | per-pixel centroid vs numba kernel vs python fallback equal; not yet run on real data |
 | optical registration | S | - | no real optical image tested |
 | online database search | S (recorded fixtures) | - | never contacted in tests; PubChem fixture pending |
 | multi-dataset / compare | S | - | not run on two real files |

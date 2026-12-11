@@ -56,3 +56,8 @@ It cannot change the data or pre-processing (use the Pre-processing panel), read
 ## Manual smoke test with your key
 
 `python tools/agent_smoke.py path/to/file.imzML` runs a short scripted conversation against the real API (uses your key, costs a few cents) and prints each tool call and the answer.
+
+
+## Added tools (toolset 3)
+- `mass_error`: per-pixel mass error statistics of one ion (median, robust SD, 5-95 %, trend vs intensity and position; no pixel data).
+- `interferences`: which m/z values have duplicates or isobaric neighbours at a stated resolving power.

@@ -47,3 +47,15 @@ rotation; scoring on a known split). On the real kidney HE thumbnail
 Dice 0.97; interior agreement (central band, hilum) was checked by eye only.
 Colour clustering of the thumbnail does not separate cortex from medulla, so
 regions must be painted by a person; they are an approximate reference.
+
+## Label enrichment (tools/label_enrichment.py)
+
+Natural-abundance correction of the deuterated families (`<name>_M<k>`) using
+an unlabelled control: empirical Mk/M0 ratios from the control (binomial
+theory where the control does not detect the isotopologue), isotopologues with
+isobaric background in the control are excluded rather than corrected, forward
+substitution, pixel-bootstrap intervals, per-pixel maps. Verified on simulated
+pairs with known truth (correction exact for a known pattern; recovery within
+1 % absolute; interference flagged). Not yet run on the real labelled /
+unlabelled kidney pair. Tracer purity, label loss, and between-sample ion
+suppression of absolute signals are not handled (ratios within a sample only).

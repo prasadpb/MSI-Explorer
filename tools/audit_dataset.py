@@ -331,6 +331,19 @@ def audit(path, idx, args, rep):
                 if "hotspot" in name:
                     ms.remove_hotspots(99.0)
             dt = time.perf_counter() - t
+            if not name.startswith("noise"):
+                # repeat once: a large first-versus-second difference means
+                # one-off cost (JIT compilation, cold disk cache); equal
+                # times mean the work itself is slow on this machine
+                t2 = time.perf_counter()
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    ms.reset_preprocessing()
+                    if name == "peak":
+                        ms.normalize("peak", mz0=mzref, tol=mzref * 5e-6 * 2)
+                    else:
+                        ms.normalize(norm)
+                s.note(f"repeat run (warm): {time.perf_counter() - t2:.2f} s")
             for w in wl:
                 s.note(f"warning: {str(w.message)[:160]}")
             act = ms.get_all_spectra()
@@ -507,6 +520,18 @@ def main(argv=None):
         if psutil else None,
         "msi_explorer": getattr(msi_explorer, "__version__", "?"),
         "numpy": np.__version__}
+    try:
+        import numba
+        from numba import config as _nbc
+        rep.meta["environment"].update({
+            "numba": numba.__version__,
+            "numba_threads": numba.get_num_threads(),
+            "numba_threading_layer": str(getattr(_nbc, "THREADING_LAYER",
+                                                 "default")),
+            "numba_cache_dir": str(getattr(_nbc, "CACHE_DIR", "")) or
+            "next to the source files"})
+    except Exception as exc:                       # numba is optional here
+        rep.meta["environment"]["numba"] = f"unavailable ({exc})"
     for i, path in enumerate(args.files, 1):
         print(f"\n=== file{i} ===", flush=True)
         try:

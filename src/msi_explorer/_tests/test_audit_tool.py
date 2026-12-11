@@ -25,6 +25,7 @@ def test_audit_runs_clean_and_writes_reports(tmp_path, capsys):
     statuses = {s["status"] for s in data["steps"]}
     assert "FAIL" not in statuses and len(data["steps"]) >= 19
     text = "".join(p.read_text() for p in out.iterdir())
+    assert "repeat run (warm)" in text and "numba_threads" in text
     assert "secret_name" not in text and str(tmp_path) not in text
     # baseline comparison runs
     mod.main([f, "--out", str(out), "--baseline",

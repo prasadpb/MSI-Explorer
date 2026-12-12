@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python tools/run_suite.py:*)",
+      "Bash(python tools/audit_dataset.py:*)",
+      "Bash(python tools/benchmark_database.py:*)",
+      "Bash(python tools/benchmark_anatomy.py:*)",
+      "Bash(python tools/label_enrichment.py:*)",
+      "Bash(python -m pytest:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git pull:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push origin claude/determined-shannon-2a8m52)",
+      "Bash(dir:*)"
+    ],
+    "deny": [
+      "Edit(Test_data/**)",
+      "Edit(Database/**)",
+      "Edit(**/*.imzML)",
+      "Edit(**/*.ibd)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(del:*)",
+      "Bash(rmdir:*)"
+    ]
+  }
+}

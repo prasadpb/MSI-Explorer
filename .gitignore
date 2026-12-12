@@ -86,3 +86,19 @@ venv/
 
 # Eclipse settings
 .settings/
+
+# Local data, reports and config: never commit (raw data, tissue images)
+/Test_data/
+/Database/
+/benchmark_reports/
+/audit_reports/
+/anatomy_reports/
+/enrichment_reports/
+/reports_local/
+/local_config.json
+/regions.png
+*.imzML
+!src/msi_explorer/_tests/data/Example_Processed.imzML
+*.ibd
+!src/msi_explorer/_tests/data/Example_Processed.ibd
+/HANDOFF_PRIVATE.md

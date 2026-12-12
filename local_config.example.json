@@ -1,0 +1,9 @@
+{
+  "labelled": "C:/path/to/labelled_dataset.imzML",
+  "control": "C:/path/to/unlabelled_control.imzML",
+  "database": "C:/path/to/curated_database.xlsx",
+  "he_image": "C:/path/to/histology.png",
+  "regions": "C:/path/to/regions.png",
+  "roi_mask": "",
+  "out_dir": "reports_local"
+}

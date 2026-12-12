@@ -15,7 +15,7 @@ Scope: acceptance criteria for every v2 feature and for the planned LLM chat age
    - **U - user-tested:** checked by the user in napari on real data (Windows), no automated proof.
    - **O - open:** not yet validated; stated as a limitation.
 
-Automated tests run headless: `QT_API=pyqt6 QT_QPA_PLATFORM=offscreen pytest src/msi_explorer/_tests`. The two napari-viewer GUI tests (`test_widget.py`) need a real display and are not part of the headless suite.
+Automated tests run headless: `QT_API=pyqt5 QT_QPA_PLATFORM=offscreen pytest src/msi_explorer/_tests`. The two napari-viewer GUI tests (`test_widget.py`) need a real display and are not part of the headless suite.
 
 ## 1. Features already implemented
 

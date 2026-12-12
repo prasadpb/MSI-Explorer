@@ -52,7 +52,7 @@ def test_exported_script_reproduces_hashes_in_fresh_process(session, ms,
     script.write_text(src.replace("path/to/your_file.imzML",
                                   str(imzml).replace("\\", "/")))
     env = dict(os.environ, PYTHONPATH=os.path.abspath("src"),
-               QT_API="pyqt6")
+               QT_API="pyqt5")
     r = subprocess.run([sys.executable, str(script)], capture_output=True,
                        text=True, env=env, timeout=300)
     assert r.returncode == 0, r.stdout + r.stderr

@@ -37,13 +37,17 @@ Maintainers: `python tools/build_release.py` builds `dist/MSI-Explorer-<version>
 
 ## Installation
 
-Install napari by using this command.
-   
-     pip install "napari[all]"
+Do not use `pip install MSI-Explorer` for this version: PyPI serves the older upstream release. Install from this repository into a **fresh** environment (mixing a new NumPy with older compiled packages causes the "module compiled using NumPy 1.x cannot be run in NumPy 2" error):
 
-You can install `MSI-Explorer` via [pip]:
-   
-     pip install MSI-Explorer
+```bash
+git clone -b claude/determined-shannon-2a8m52 https://github.com/prasadpb/MSI-Explorer.git
+cd MSI-Explorer
+conda env create -f environment.yml
+conda activate msi-explorer
+msi-explorer --check
+```
+
+Without git: `pip install "git+https://github.com/prasadpb/MSI-Explorer.git@claude/determined-shannon-2a8m52"` inside a new environment (`python>=3.9`, `numpy<2` first). Check which copy runs with `pip show msi-explorer` and `python -c "import msi_explorer; print(msi_explorer.__version__, msi_explorer.__file__)"`; the version must start with 2.
 
 ## Usage
 Start napari from the console with:

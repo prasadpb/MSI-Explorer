@@ -2,6 +2,8 @@
 
 ## 2.0.0a1 (unreleased)
 
+- Install: environment.yml now takes compiled dependencies from conda-forge with `numpy<2`; `__version__` follows package metadata; README no longer points to the older PyPI release. Headless suite verified on Python 3.9 with NumPy 1.26.4 and 2.0.2.
+
 ### Added / fixed (unreleased)
 - Targeted ion images: column `interference` flags duplicates, isomers (same formula) and isobars (within 2 FWHM; resolving power field, empty = 2 x tolerance) in the database list, marker in the layer label; new **Mass error…** window (map layer, histogram, error vs intensity; truncated and weak peaks excluded and counted). Agent tools `mass_error` and `interferences` (toolset 3). Modules `_isobars.py`, `_targeted.mass_error_map`, numba kernel `apex_centroids`.
 - Benchmark tissue mask now from the per-pixel count of ions above noise (first two attempts failed on real data).

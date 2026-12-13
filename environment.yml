@@ -6,9 +6,19 @@ name: msi-explorer
 channels:
   - conda-forge
 dependencies:
-  - python=3.9
+  - python=3.10
   - pip
+  # Compiled packages come from conda-forge as one consistent set. numpy<2
+  # avoids mixing NumPy 2 with wheels built for NumPy 1.x (tested: 1.26 and 2.0
+  # both pass the headless suite; the pin is for environment consistency).
+  - numpy>=1.23,<2
+  - scipy
+  - numba
+  - matplotlib
+  - contourpy
   - scikit-learn
+  - scikit-image
+  - opencv
   - lxml
   - pip:
       - "napari[all]"

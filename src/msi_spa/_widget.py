@@ -67,6 +67,9 @@ class MSI_Spa(QWidget):
         """
         super().__init__()
         self.viewer = napari_viewer
+        from ._branding import apply_branding
+
+        apply_branding(napari_viewer)
         self.registry = DatasetRegistry()
 
         ### QObjects

@@ -83,7 +83,7 @@ class CompareWindow(QWidget):
         self._worker = None
         self.setObjectName("msi_window")
         self.setStyleSheet(STYLE)
-        self.setWindowTitle("Compare datasets – napari-MSI")
+        self.setWindowTitle("Compare datasets – napari-MSI Spatial Explorer")
         self.resize(900, 760)
         self.setLayout(QVBoxLayout())
 

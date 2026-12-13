@@ -103,3 +103,4 @@ venv/
 !src/msi_spa/_tests/data/Example_Processed.ibd
 /HANDOFF_PRIVATE.md
 /pharma-database-2.csv
+/launch.log

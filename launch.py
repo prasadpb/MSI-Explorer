@@ -3,7 +3,10 @@ import napari
 
 
 def main():
+    from msi_spa._branding import apply_branding
+
     viewer = napari.Viewer()
+    apply_branding(viewer)
     viewer.window.add_plugin_dock_widget("MSI-Spa", "MSI-Spa")
     napari.run()
 

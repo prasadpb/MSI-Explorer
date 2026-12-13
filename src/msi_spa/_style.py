@@ -1,5 +1,6 @@
 """Look shared by the napari-MSI windows."""
-WINDOW_TITLE = "napari-MSI"
+WINDOW_TITLE = "napari-MSI Spatial Explorer"
+LOGO_PATH_PARTS = ("ressources", "logo.png")
 ACCENT = "#2f6fed"
 STYLE = """
 QWidget#msi_window { background: #f4f5f8; }

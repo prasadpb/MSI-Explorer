@@ -34,7 +34,7 @@ class DatasetsWindow(QWidget):
         self.main = selection.parent
         self.setObjectName("msi_window")
         self.setStyleSheet(STYLE)
-        self.setWindowTitle("Datasets – napari-MSI")
+        self.setWindowTitle("Datasets – napari-MSI Spatial Explorer")
         self.resize(820, 320)
         self.setLayout(QVBoxLayout())
         self.layout().addWidget(QLabel(

@@ -26,7 +26,7 @@ def get_true_mean_spec(maldi_ms):
     """
 
     start_time = time.time()  # start time
-    QApplication.setOverrideCursor(Qt.WaitCursor)
+    QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
 
     spectra = maldi_ms.get_all_spectra()
     mz, mean, n_used = mean_spectrum(spectra)

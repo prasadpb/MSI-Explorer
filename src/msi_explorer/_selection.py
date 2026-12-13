@@ -476,9 +476,9 @@ class SelectionWindow(QWidget):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(controls)
-        self.splitter = QSplitter(Qt.Vertical)
+        self.splitter = QSplitter(Qt.Orientation.Vertical)
         self.splitter.addWidget(spec_card)
         self.splitter.addWidget(scroll)
         self.splitter.setStretchFactor(0, 3)
@@ -573,7 +573,7 @@ class SelectionWindow(QWidget):
                 self.combo_dataset.addItem(ds.tag, ds.tag)
                 self.combo_dataset.setItemData(
                     self.combo_dataset.count() - 1,
-                    f"{ds.name}\n{ds.path}", Qt.ToolTipRole)
+                    f"{ds.name}\n{ds.path}", Qt.ItemDataRole.ToolTipRole)
             if reg.active is not None:
                 self.combo_dataset.setCurrentIndex(
                     reg.tags.index(reg.active_tag))

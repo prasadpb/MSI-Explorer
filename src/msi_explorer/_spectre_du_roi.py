@@ -30,7 +30,7 @@ def spectre_du_roi(maldi_ms, roi):
     """
 
     start_time = time.time()  # start time
-    QApplication.setOverrideCursor(Qt.WaitCursor)
+    QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
 
     index = []  # Find the numbers of the spectra in the ROI
     for coord in roi:

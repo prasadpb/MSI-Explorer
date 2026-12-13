@@ -79,12 +79,12 @@ class MSI_Explorer(QWidget):
         image = cv2.imread(path)
         rescaled_image = cv2.resize(image, (300, 300))
         height, width, _ = rescaled_image.shape
-        logo = QPixmap(QImage(rescaled_image.data, width, height, 3* width, QImage.Format_BGR888))
+        logo = QPixmap(QImage(rescaled_image.data, width, height, 3* width, QImage.Format.Format_BGR888))
 
         # Labels
         label_title = QLabel()
         label_title.setPixmap(logo)
-        label_title.setAlignment(Qt.AlignCenter)
+        label_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         label_scale = QLabel("Normalization:")
         label_noise_reduction = QLabel("Noise reduction:")
         label_hotspot_removal = QLabel("Hotspot removal:")
@@ -177,7 +177,7 @@ class MSI_Explorer(QWidget):
         widget.layout().addWidget(self.label_dataset)
         widget.layout().addWidget(self.btn_maximize_preprocessing)
         widget.layout().setAlignment(
-            self.btn_maximize_preprocessing, Qt.AlignRight
+            self.btn_maximize_preprocessing, Qt.AlignmentFlag.AlignRight
         )
         self.btn_maximize_preprocessing.hide()
 
@@ -214,7 +214,7 @@ class MSI_Explorer(QWidget):
         """
         from napari.qt.threading import thread_worker
 
-        QApplication.setOverrideCursor(Qt.WaitCursor)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         self.btn_load_imzml.setEnabled(False)
         self.btn_load_imzml.setText(label)
         self.btn_execute_preprocessing.setEnabled(False)
@@ -290,9 +290,9 @@ class MSI_Explorer(QWidget):
             msg.setWindowTitle("Profile detected")
             msg.setText("It appears the data is stored in profile mode. " + \
             "Do you want to convert it to centroid mode now?")
-            msg.addButton(QMessageBox.Yes)
-            msg.addButton(QMessageBox.No)
-            if msg.exec() == 16384:         # 16384 for yes, 65536 for no
+            msg.addButton(QMessageBox.StandardButton.Yes)
+            msg.addButton(QMessageBox.StandardButton.No)
+            if msg.exec() == QMessageBox.StandardButton.Yes:
                 self._run_background(
                     self.ms_object.centroid_data,
                     lambda _: self._finish_load(),
@@ -419,7 +419,7 @@ class MSI_Explorer(QWidget):
         self.btn_execute_preprocessing.setEnabled(True)
 
     def preprocess(self):
-        QApplication.setOverrideCursor(Qt.WaitCursor)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         self.ms_object.reset_preprocessing()
         if self.checkbox_noise_reduction.isChecked():
             try:

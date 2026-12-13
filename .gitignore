@@ -102,3 +102,4 @@ venv/
 *.ibd
 !src/msi_explorer/_tests/data/Example_Processed.ibd
 /HANDOFF_PRIVATE.md
+/pharma-database-2.csv

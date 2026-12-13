@@ -1,0 +1,68 @@
+{
+ "stamp": "20261213_144055",
+ "args": {
+  "spectra": 10000,
+  "points": 3000,
+  "mode": "processed",
+  "dtype": "float32",
+  "dir": null,
+  "targets": 50,
+  "repeats": 3,
+  "out": "perf_reports"
+ },
+ "dataset": "10000 spectra x ~3000 points, processed, float32, .ibd 180 MB",
+ "repeats": 3,
+ "peak_rss_mb": 846.0,
+ "steps": {
+  "load": {
+   "median_s": 4.296,
+   "min_s": 2.848,
+   "max_s": 5.189
+  },
+  "1 ion image (raw)": {
+   "median_s": 0.057,
+   "min_s": 0.032,
+   "max_s": 0.629
+  },
+  "50 targeted images": {
+   "median_s": 0.155,
+   "min_s": 0.125,
+   "max_s": 0.184
+  },
+  "mean spectrum": {
+   "median_s": 2.792,
+   "min_s": 2.511,
+   "max_s": 2.881
+  },
+  "bin_spectra (0.1 Da)": {
+   "median_s": 6.164,
+   "min_s": 5.509,
+   "max_s": 6.226
+  },
+  "percentile (noise limit)": {
+   "median_s": 0.564,
+   "min_s": 0.522,
+   "max_s": 0.57
+  },
+  "normalize tic": {
+   "median_s": 0.162,
+   "min_s": 0.14,
+   "max_s": 0.381
+  },
+  "1 ion image (normalized)": {
+   "median_s": 0.031,
+   "min_s": 0.031,
+   "max_s": 0.071
+  },
+  "noise reduction": {
+   "median_s": 0.709,
+   "min_s": 0.635,
+   "max_s": 1.202
+  },
+  "hotspot removal": {
+   "median_s": 0.918,
+   "min_s": 0.837,
+   "max_s": 0.923
+  }
+ }
+}

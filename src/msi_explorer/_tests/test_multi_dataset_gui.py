@@ -19,9 +19,10 @@ def app():
 
 @pytest.fixture
 def widget(app, tmp_path, monkeypatch):
-    monkeypatch.setattr(QMessageBox, "exec", lambda self: 65536)
+    monkeypatch.setattr(QMessageBox, "exec",
+                        lambda self: QMessageBox.StandardButton.No)
     monkeypatch.setattr(QMessageBox, "information",
-                        lambda *a, **k: QMessageBox.Ok)
+                        lambda *a, **k: QMessageBox.StandardButton.Ok)
     viewer = ViewerModel()
     w = MSI_Explorer(viewer)
     a = write_dataset(tmp_path / "mouse_kidney_control_01.imzML", nx=14,

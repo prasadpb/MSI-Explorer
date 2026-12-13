@@ -390,6 +390,25 @@ def bin_sparse(store, edges):
 _MAX_SPAN = 60_000_000  # bins of 10**-decimals Da; above this use chunking
 
 
+@njit(parallel=True, cache=True)
+def _spectrum_mz_range(mz, mz_start, length, sel, lo_out, hi_out):
+    """Per-selected-spectrum (min, max) of m/z; every entry in ``sel`` must
+    have ``length > 0``. Only used when ``store.is_sorted`` is False."""
+    for k in prange(sel.shape[0]):
+        i = sel[k]
+        s = mz_start[i]
+        lo = mz[s]
+        hi = mz[s]
+        for j in range(1, length[i]):
+            v = mz[s + j]
+            if v < lo:
+                lo = v
+            if v > hi:
+                hi = v
+        lo_out[k] = lo
+        hi_out[k] = hi
+
+
 def mean_spectrum(store, indices=None, decimals=4, chunk_peaks=4_000_000):
     """Per-pixel mean spectrum ``(mz, mean, n_used)`` of all/selected spectra.
 
@@ -419,19 +438,27 @@ def mean_spectrum(store, indices=None, decimals=4, chunk_peaks=4_000_000):
         return axis, total / n, n
 
     scale = 10.0 ** decimals
-    # pass 1: key range
-    kmin, kmax = None, None
-    for i in idx:
-        ln = int(store.length[i])
-        if ln == 0:
-            continue
-        ms = int(store.mz_start[i])
-        m = store.mz[ms:ms + ln]
-        lo, hi = float(m.min()), float(m.max())
-        kmin = lo if kmin is None else min(kmin, lo)
-        kmax = hi if kmax is None else max(kmax, hi)
-    if kmin is None:
+    # pass 1: key range. Vectorised: when every spectrum is sorted (the
+    # common case -- ``is_sorted`` is cached, so this is free if anything
+    # upstream already queried it) the range is just each spectrum's first
+    # and last element; otherwise fall back to a compiled full scan, which
+    # stays correct for unsorted input. Either way this replaces a
+    # per-spectrum Python loop (ms.min()/ms.max() calls, one at a time) that
+    # dominated this function's run time on real multi-million-peak data.
+    nz = store.length[idx] > 0
+    if not nz.any():
         return np.empty(0), np.empty(0), n
+    sel = idx[nz]
+    if store.is_sorted:
+        firsts = store.mz[store.mz_start[sel]]
+        lasts = store.mz[store.mz_start[sel] + store.length[sel] - 1]
+        kmin, kmax = float(firsts.min()), float(lasts.max())
+    else:
+        lo_out = np.empty(sel.shape[0], dtype=np.float64)
+        hi_out = np.empty(sel.shape[0], dtype=np.float64)
+        _spectrum_mz_range(store.mz, store.mz_start, store.length, sel,
+                           lo_out, hi_out)
+        kmin, kmax = float(lo_out.min()), float(hi_out.max())
     k0 = int(np.rint(kmin * scale))
     span = int(np.rint(kmax * scale)) - k0 + 1
     if span > _MAX_SPAN or k0 < -_MAX_SPAN:

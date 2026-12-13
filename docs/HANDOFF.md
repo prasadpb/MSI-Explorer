@@ -36,9 +36,13 @@ or numbers from them into committed files.
    `reports_local/<stamp>/suite_summary.md` and the `.log` of any step with a
    non-zero exit.
 3. Investigate what is flagged (CHANGED, SLOWER, FAIL, exit != 0). Fix in small
-   steps, each with a test (headless: set `QT_API=pyqt6` and
-   `QT_QPA_PLATFORM=offscreen`; run `python -m pytest` on explicit files, not the
-   whole suite, because Qt GUI tests can abort it).
+   steps, each with a test (headless: set `QT_API=pyqt5` and
+   `QT_QPA_PLATFORM=offscreen`; `python -m pytest src/msi_explorer/_tests` runs
+   clean as one command as of 2026-12-13 — a prior crash in the whole-suite run
+   was `test_metadata.py` constructing a `QWidget` with no `QApplication`, fixed
+   by adding the same `app` fixture the other GUI tests use. If a future whole-
+   suite run aborts again, bisect with explicit files before assuming the same
+   cause).
 4. Re-run the affected tool, then commit and push to this branch only.
 5. Report to the user: observation / interpretation / hypothesis, numbers from
    the reports, what changed in the code, what you could not verify.
@@ -57,7 +61,14 @@ or numbers from them into committed files.
    peak (within 1 ppm) as one detection in all summaries.
 5. Verify on real data: mass-error window, isobar column, multi-dataset, chat
    agent (needs a key or local Ollama), installer on a second PC.
-6. Peak memory (about 2.5x the file size).
+6. ~~Peak memory (about 2.5x the file size).~~ Done 2026-12-13; see
+   `docs/performance.md`'s dated section for the real-data measurement
+   (closer to ~1.75x and falling with file size, not a fixed ~2.5x), the
+   Windows fix to `tools/benchmark_performance.py`, and a `mean_spectrum`
+   vectorisation fix with before/after numbers and the trade-offs
+   considered. Still open there: pass-2 of `mean_spectrum` (binning
+   hundreds of millions of peaks onto a multi-million-entry axis) is the
+   real remaining cost on large datasets and wasn't touched.
 
 ## Hard rules for this machine
 

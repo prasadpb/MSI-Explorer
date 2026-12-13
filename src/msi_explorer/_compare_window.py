@@ -97,9 +97,9 @@ class CompareWindow(QWidget):
         for ds in selection.registry:
             item = QListWidgetItem(f"{ds.tag}  –  {ds.name}  "
                                    f"[{ds.processing()}]")
-            item.setData(Qt.UserRole, ds.tag)
-            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-            item.setCheckState(Qt.Checked)
+            item.setData(Qt.ItemDataRole.UserRole, ds.tag)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked)
             item.setToolTip(ds.path)
             self.list.addItem(item)
         self.layout().addWidget(self.list)
@@ -166,7 +166,7 @@ class CompareWindow(QWidget):
         self.table = QTableWidget(0, len(SHOWN))
         self.table.setHorizontalHeaderLabels(
             [c.replace("_", " ") for c in SHOWN])
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.verticalHeader().hide()
         self.layout().addWidget(self.table, 1)
 
@@ -178,9 +178,9 @@ class CompareWindow(QWidget):
 
     # ------------------------------------------------------------------
     def chosen_tags(self):
-        return [self.list.item(i).data(Qt.UserRole)
+        return [self.list.item(i).data(Qt.ItemDataRole.UserRole)
                 for i in range(self.list.count())
-                if self.list.item(i).checkState() == Qt.Checked]
+                if self.list.item(i).checkState() == Qt.CheckState.Checked]
 
     def mz_from_layers(self):
         mzs = []
@@ -274,7 +274,7 @@ class CompareWindow(QWidget):
                     text = str(v)
                 item = QTableWidgetItem(text)
                 if isinstance(v, (int, float)) and not isinstance(v, bool):
-                    item.setData(Qt.UserRole, float(v))
+                    item.setData(Qt.ItemDataRole.UserRole, float(v))
                 item.setToolTip(f"normalization: {row['normalization']}\n"
                                 f"processing: {row['processing']}")
                 self.table.setItem(r, c, item)

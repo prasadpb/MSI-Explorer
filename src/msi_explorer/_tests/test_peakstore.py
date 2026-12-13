@@ -117,6 +117,23 @@ def test_empty_roi_and_unsorted_fallback():
     assert bin_spectra(st, edges).toarray().tolist() == [[1.0, 2.0]]
 
 
+def test_mean_spectrum_unsorted_key_range_fallback():
+    """mean_spectrum's own fast path (not just bin_spectra's) must fall
+    back correctly when m/z is not sorted within a spectrum -- this
+    exercises the compiled full-scan min/max, not the sorted first/last
+    shortcut."""
+    bad = [[np.array([3.0, 1.0, 2.0]), np.array([1.0, 1.0, 1.0])],
+           [np.array([]), np.array([])],
+           [np.array([4.0, 0.5]), np.array([2.0, 2.0])]]
+    st = PeakStore.from_spectra(bad)
+    assert not st.is_sorted
+    mz_r, m_r, n_r = mean_spectrum(bad)
+    mz_f, m_f, n_f = mean_spectrum(st)
+    assert n_r == n_f
+    np.testing.assert_allclose(mz_f, mz_r, rtol=0, atol=1e-9)
+    np.testing.assert_allclose(m_f, m_r, rtol=1e-9, atol=1e-12)
+
+
 def test_with_intensities_keeps_layout():
     st = PeakStore.from_spectra(processed())
     new = st.with_intensities(st.inten * 2)

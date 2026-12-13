@@ -271,8 +271,8 @@ class ChatWindow(QWidget):
         self.view.append(markup)
 
     def keyPressEvent(self, event):
-        if (event.key() in (Qt.Key_Return, Qt.Key_Enter)
-                and event.modifiers() & Qt.ControlModifier):
+        if (event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+                and event.modifiers() & Qt.KeyboardModifier.ControlModifier):
             self.send()
         else:
             super().keyPressEvent(event)
@@ -289,7 +289,7 @@ class ChatWindow(QWidget):
         r = QMessageBox.question(
             self, "Send image excerpt?",
             preview + "\n\nSend it to the model?")
-        self._approved = r == QMessageBox.Yes
+        self._approved = r == QMessageBox.StandardButton.Yes
         self._approval_event.set()
 
     def _ensure_agent(self):

@@ -92,7 +92,7 @@ def test_excerpt_approval_dialog_is_asked_in_gui_thread(app, ms, monkeypatch):
     win.allow_excerpts.setChecked(True)
     asked = []
     monkeypatch.setattr(QMessageBox, "question",
-                        lambda *a, **k: asked.append(a[2]) or QMessageBox.No)
+                        lambda *a, **k: asked.append(a[2]) or QMessageBox.StandardButton.No)
     win.input.setPlainText("show me the image")
     win.send()
     wait(app, win)

@@ -45,9 +45,9 @@ class DatasetsWindow(QWidget):
         self.layout().itemAt(0).widget().setWordWrap(True)
         self.table = QTableWidget(0, len(HEADERS))
         self.table.setHorizontalHeaderLabels(HEADERS)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.verticalHeader().hide()
         self.layout().addWidget(self.table, 1)
         self.memory = QLabel("")
@@ -91,7 +91,7 @@ class DatasetsWindow(QWidget):
                 item = QTableWidgetItem(text)
                 item.setToolTip(f"{ds.name}\n{ds.path}")
                 if c in (2, 4, 6):
-                    item.setTextAlignment(Qt.AlignCenter)
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.table.setItem(r, c, item)
         self.table.resizeColumnsToContents()
         text = f"{len(reg)} dataset(s) in memory, " \
@@ -133,6 +133,6 @@ class DatasetsWindow(QWidget):
             self, "Close dataset",
             f"Close '{tag}'? Its image layers are removed and its memory "
             "is freed. The file is not changed.")
-        if r == QMessageBox.Yes:
+        if r == QMessageBox.StandardButton.Yes:
             self.main.close_dataset(tag)
             self.refresh()

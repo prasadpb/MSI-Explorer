@@ -1,0 +1,40 @@
+name: tests
+
+# Headless tests on push to main, on pull requests and on demand. There is no
+# automatic publishing: releases are tagged and uploaded by hand.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} py${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false   # one failing combination must not hide the others
+      matrix:
+        include:
+          # pinned runner images: ubuntu-latest moves to releases that do not
+          # offer older Python builds
+          - {os: ubuntu-22.04, python-version: "3.9"}
+          - {os: ubuntu-22.04, python-version: "3.12"}
+          - {os: windows-latest, python-version: "3.10"}
+          - {os: macos-latest, python-version: "3.11"}
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      # Qt libraries for headless runs on Linux
+      - uses: tlambert03/setup-qt-libs@v1
+        if: runner.os == 'Linux'
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[testing]"
+      - name: Test
+        run: python -m pytest -q -p no:cacheprovider src/msi_spa/_tests

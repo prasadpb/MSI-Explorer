@@ -123,7 +123,7 @@ def write_report(out_dir, stamp, args_used, dataset_info, runs):
 
     mpath = os.path.join(out_dir, f"perf_{stamp}.md")
     lines = [f"# Performance benchmark {stamp}", "",
-            f"Synthetic dataset only (not real data): {dataset_info}", "",
+            f"Dataset: {dataset_info}", "",
             f"Repeats: {len(runs)}. Peak RSS observed: {peak_rss:.0f} MB.", "",
             "| step | median s | min s | max s |", "|---|---|---|---|"]
     for label in labels:
@@ -144,6 +144,9 @@ def main(argv=None):
     ap.add_argument("--dtype", choices=["float32", "float64"],
                     default="float32")
     ap.add_argument("--dir", default=None, help="folder for temp files")
+    ap.add_argument("--imzml", default=None,
+                    help="benchmark this existing imzML file instead of a "
+                         "synthetic one (the file name is not recorded)")
     ap.add_argument("--targets", type=int, default=50)
     ap.add_argument("--repeats", type=int, default=1,
                     help="repeat the timed operations this many times and "
@@ -155,12 +158,22 @@ def main(argv=None):
 
     tmp = tempfile.mkdtemp(prefix="msi_bench_", dir=a.dir)
     try:
-        path = os.path.join(tmp, "bench.imzML")
         t = time.perf_counter()
-        make_dataset(path, a.spectra, a.points, a.mode, a.dtype)
-        ibd = os.path.getsize(path[:-5] + "ibd") / 1e6
-        dataset_info = (f"{a.spectra} spectra x ~{a.points} points, "
-                        f"{a.mode}, {a.dtype}, .ibd {ibd:.0f} MB")
+        if a.imzml:
+            path = a.imzml
+            base = os.path.splitext(path)[0]
+            ibd_path = base + ".ibd"
+            if not os.path.exists(ibd_path):
+                ibd_path = base + ".IBD"
+            ibd = os.path.getsize(ibd_path) / 1e6
+            dataset_info = f"real dataset, .ibd {ibd:.0f} MB"
+        else:
+            path = os.path.join(tmp, "bench.imzML")
+            make_dataset(path, a.spectra, a.points, a.mode, a.dtype)
+            ibd = os.path.getsize(path[:-5] + "ibd") / 1e6
+            dataset_info = (f"Synthetic dataset only (not real data): "
+                            f"{a.spectra} spectra x ~{a.points} points, "
+                            f"{a.mode}, {a.dtype}, .ibd {ibd:.0f} MB")
         print(f"dataset: {dataset_info} "
               f"(generated in {time.perf_counter() - t:.0f} s)")
         runs = []
@@ -170,7 +183,10 @@ def main(argv=None):
             runs.append(run_once(path, a))
         if a.out:
             stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-            jpath, mpath = write_report(a.out, stamp, vars(a), dataset_info,
+            jpath, mpath = write_report(a.out, stamp,
+                                        {k: v for k, v in vars(a).items()
+                                         if k not in ("imzml", "dir")},
+                                        dataset_info,
                                         runs)
             print(f"\nreport: {mpath}")
         return runs

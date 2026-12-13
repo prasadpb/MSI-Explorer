@@ -10,20 +10,26 @@ Usage:
 """
 import argparse
 import os
-import resource
 import shutil
 import sys
 import tempfile
 import time
 
 import numpy as np
+import psutil
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))), "src"))
 
+_peak_rss_bytes = 0
+
 
 def rss_mb():
-    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+    """Peak resident memory seen so far, in MB (sampled at each call)."""
+    global _peak_rss_bytes
+    cur = psutil.Process().memory_info().rss
+    _peak_rss_bytes = max(_peak_rss_bytes, cur)
+    return _peak_rss_bytes / 1e6
 
 
 def make_dataset(path, n, points, mode, dtype, seed=0, mz_lo=100.0,

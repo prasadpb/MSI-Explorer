@@ -61,7 +61,14 @@ or numbers from them into committed files.
    peak (within 1 ppm) as one detection in all summaries.
 5. Verify on real data: mass-error window, isobar column, multi-dataset, chat
    agent (needs a key or local Ollama), installer on a second PC.
-6. Peak memory (about 2.5x the file size).
+6. ~~Peak memory (about 2.5x the file size).~~ Measured 2026-12-13 on the
+   real kidney dataset (44048 spectra, ~2.8 GB imzML+ibd): load 45 s, peak
+   RSS 4986 MB during the full load->TIC-normalize->noise-reduce->hotspot
+   pipeline, i.e. ~1.75x file size, not ~2.5x -- revise the estimate down
+   unless a different operation sequence or dtype reproduces 2.5x.
+   `tools/benchmark_performance.py` was also broken on Windows (hard
+   `import resource`, Unix-only) and now uses `psutil` instead, so it runs
+   here too for repeatable synthetic-data regression timing.
 
 ## Hard rules for this machine
 

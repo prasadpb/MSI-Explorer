@@ -22,7 +22,7 @@ The MSI-Spa napari plugin is a powerful tool designed for targeted biochemical a
 
 Check an installation with `msi-spa --check`. Update with `git pull`.
 
-Guides: [Quick start](docs/QUICKSTART.md) | [Tutorial](docs/TUTORIAL.md) | [Troubleshooting](docs/TROUBLESHOOTING.md) | [Chat agent](docs/agent.md) | [Several datasets](docs/multi_dataset.md) | [Audit on your data](docs/audit.md) | [Validation plan](docs/VALIDATION_PLAN.md) | [Data sources](docs/data_sources.md) | [Changelog](CHANGELOG.md)
+Guides: **[User manual](docs/MANUAL.md)** | [Quick start](docs/QUICKSTART.md) | [Tutorial](docs/TUTORIAL.md) | [Troubleshooting](docs/TROUBLESHOOTING.md) | [Chat agent](docs/agent.md) | [Several datasets](docs/multi_dataset.md) | [Audit on your data](docs/audit.md) | [Validation plan](docs/VALIDATION_PLAN.md) | [Data sources](docs/data_sources.md) | [Changelog](CHANGELOG.md)
 
 Maintainers: `python tools/build_release.py` builds `dist/MSI-Spa-<version>.zip` from the committed tree. Headless tests: `QT_QPA_PLATFORM=offscreen pytest src/msi_spa/_tests`.
 

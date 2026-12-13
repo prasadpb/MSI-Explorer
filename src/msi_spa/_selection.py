@@ -400,8 +400,15 @@ class SelectionWindow(QWidget):
             "Show the same ions of several datasets side by side, with "
             "shared contrast and a statistics table")
         self.btn_compare.clicked.connect(self.open_compare_window)
+        # heading with the window's role on a second row below it
+        heading = QWidget()
+        heading_box = QVBoxLayout(heading)
+        heading_box.setContentsMargins(0, 0, 0, 0)
+        heading_box.setSpacing(0)
+        heading_box.addWidget(title)
+        heading_box.addWidget(subtitle)
         self.layout().addLayout(_row(
-            title, subtitle, "stretch", QLabel("Dataset"),
+            heading, "stretch", QLabel("Dataset"),
             self.combo_dataset, self.label_active_ds, btn_datasets,
             self.btn_compare))
         self.refresh_dataset_ui()

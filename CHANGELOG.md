@@ -2,6 +2,7 @@
 
 ## 2.0.1 (2026-12-13)
 
+- User manual (`docs/MANUAL.md`); in the spectrum window the subtitle "Spectrum explorer" sits on a second row below the heading.
 - New logo everywhere (panel, README, window icon, desktop shortcut); logo keeps its aspect ratio in the panel; image files are included as package data.
 
 ## 2.0.0 (2026-12-13)

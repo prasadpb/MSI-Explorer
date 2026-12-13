@@ -20,6 +20,7 @@ from qtpy.QtWidgets import (
 from qtpy.QtCore import Qt
 from qtpy.QtGui import QImage, QPixmap
 import cv2
+import numpy as np
 
 from ._datasets import DatasetRegistry, layer_dataset
 from ._selection import SelectionWindow
@@ -80,7 +81,9 @@ class MSI_Spa(QWidget):
         relative_path = os.path.join("ressources/",filename)
         path = os.path.join(absolute_path,relative_path)
         image = cv2.imread(path)
-        rescaled_image = cv2.resize(image, (300, 300))
+        scale = 300.0 / image.shape[1]  # keep the logo's aspect ratio
+        rescaled_image = np.ascontiguousarray(cv2.resize(
+            image, (300, max(1, int(round(image.shape[0] * scale))))))
         height, width, _ = rescaled_image.shape
         logo = QPixmap(QImage(rescaled_image.data, width, height, 3* width, QImage.Format.Format_BGR888))
 

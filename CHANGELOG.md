@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1 (2026-12-13)
+
+- New logo everywhere (panel, README, window icon, desktop shortcut); logo keeps its aspect ratio in the panel; image files are included as package data.
+
 ## 2.0.0 (2026-12-13)
 
 - Renamed to MSI-Spa (package `msi_spa`, command `msi-spa`, napari plugin `MSI-Spa`); derived from MSI-Explorer, see README acknowledgements. Existing `MSI-Explorer` installs must be uninstalled first.

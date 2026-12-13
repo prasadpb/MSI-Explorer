@@ -50,7 +50,7 @@ python -m msi_spa._cli --check
 if errorlevel 1 goto :fail_check
 
 REM Desktop shortcut to the launcher
-powershell -NoProfile -Command "$s=(New-Object -COM WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\MSI-Spa.lnk'); $s.TargetPath='%~dp0launch_msi_spa.bat'; $s.WorkingDirectory='%~dp0'; $s.Save()" >> "%LOG%" 2>&1
+powershell -NoProfile -Command "$s=(New-Object -COM WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\MSI-Spa.lnk'); $s.TargetPath='%~dp0launch_msi_spa.bat'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0src\msi_spa\ressources\logo.ico'; $s.Save()" >> "%LOG%" 2>&1
 echo.
 echo  Done. Start MSI-Spa with the "MSI-Spa" shortcut on your Desktop
 echo  (or double-click launch_msi_spa.bat in this folder).

@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/img/logo.png" alt="MSI-Spa" width="480"></p>
+
 # MSI-Spa
 
 [![License BSD-3](https://img.shields.io/pypi/l/MSI-Spa.svg?color=green)](https://github.com/prasadpb/MSI-Spa/raw/main/LICENSE)

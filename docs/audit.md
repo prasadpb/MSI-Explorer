@@ -3,7 +3,7 @@
 `tools/audit_dataset.py` runs every headless feature on your imzML file(s) and checks the results against independent references, so problems with real data (large files, unusual m/z axes, odd coordinates) show up as a report instead of a crash.
 
 ```bash
-conda activate msi-explorer
+conda activate msi-spa
 git pull
 python tools/audit_dataset.py D:\data\sample1.imzML D:\data\sample2.imzML --out audit_reports
 ```

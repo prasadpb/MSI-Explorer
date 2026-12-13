@@ -2,7 +2,7 @@
 #   conda env create -f environment.yml
 # The plug-in is installed in editable mode (-e .), so after `git pull`
 # or switching branches no reinstall is needed.
-name: msi-explorer
+name: msi-spa
 channels:
   - conda-forge
 dependencies:

@@ -12,10 +12,10 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))), "src"))
 
-from msi_explorer._maldi_ms_data import Maldi_MS  # noqa: E402
-from msi_explorer.llm.agent import Agent  # noqa: E402
-from msi_explorer.llm.providers import AnthropicProvider  # noqa: E402
-from msi_explorer.llm.session import AnalysisSession  # noqa: E402
+from msi_spa._maldi_ms_data import Maldi_MS  # noqa: E402
+from msi_spa.llm.agent import Agent  # noqa: E402
+from msi_spa.llm.providers import AnthropicProvider  # noqa: E402
+from msi_spa.llm.session import AnalysisSession  # noqa: E402
 
 
 def main():

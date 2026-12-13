@@ -101,8 +101,8 @@ def _summaries(true, ks):
 
 def net_images(sess, targets, tol, sideband_ppm):
     """(diff, threshold per target, acquired mask); see benchmark_database."""
-    from msi_explorer import _patterns
-    from msi_explorer._targeted import batch_ion_images
+    from msi_spa import _patterns
+    from msi_spa._targeted import batch_ion_images
     t = np.asarray(targets, float)
     offs = (1 - sideband_ppm * 1e-6, 1.0, 1 + sideband_ppm * 1e-6)
     st = np.concatenate([batch_ion_images(sess.spectra, sess.coordinates,
@@ -122,7 +122,7 @@ def net_images(sess, targets, tol, sideband_ppm):
 
 def build_families(entries, bd):
     """{family: [(k, mz, formula, name), ...]} for names ``<f>_M<k>``."""
-    from msi_explorer._formulas import parse_formula
+    from msi_spa._formulas import parse_formula
     fam = {}
     for mz, name, formula in entries:
         f, k = bd.family(name)
@@ -166,7 +166,7 @@ def analyse(lab, ctl, families, tol, sideband_ppm, min_pixels, factor,
         f"{int(mask_c.sum())}")
     rng = np.random.default_rng(seed)
     out, maps = [], {}
-    from msi_explorer._formulas import parse_formula
+    from msi_spa._formulas import parse_formula
     for f, items in families.items():
         ks = [k for k, *_ in items]
         kmax = max(ks)
@@ -321,8 +321,8 @@ def run(labelled, control, dbpath, out, tol=5.0, sideband_ppm=30.0,
     matplotlib.use("Agg")
     import matplotlib.image as mpimg
     import matplotlib.pyplot as plt
-    from msi_explorer._maldi_ms_data import Maldi_MS
-    from msi_explorer.llm.session import AnalysisSession
+    from msi_spa._maldi_ms_data import Maldi_MS
+    from msi_spa.llm.session import AnalysisSession
 
     for f in (labelled, control, dbpath):
         check_input_file(f)

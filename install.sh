@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # One-step installer for macOS/Linux: creates/updates the conda env
-# "msi-explorer" (installing Miniforge first if conda is missing) and runs
+# "msi-spa" (installing Miniforge first if conda is missing) and runs
 # the self-check. Log: install.log
 set -u
 cd "$(dirname "$0")" || exit 1
 LOG="$PWD/install.log"
-echo "MSI-Explorer install started $(date)" > "$LOG"
+echo "MSI-Spa install started $(date)" > "$LOG"
 
 if ! command -v conda >/dev/null 2>&1; then
   for base in "$HOME/miniforge3" "$HOME/anaconda3" "$HOME/miniconda3"; do
@@ -22,12 +22,12 @@ if ! command -v conda >/dev/null 2>&1; then
 fi
 . "$(conda info --base)/etc/profile.d/conda.sh"
 
-if conda env list | grep -q '^msi-explorer '; then
-  conda env update -n msi-explorer -f environment.yml --prune >>"$LOG" 2>&1
+if conda env list | grep -q '^msi-spa '; then
+  conda env update -n msi-spa -f environment.yml --prune >>"$LOG" 2>&1
 else
   conda env create -f environment.yml >>"$LOG" 2>&1
 fi || { echo "Environment creation failed; see install.log"; exit 1; }
 
-conda activate msi-explorer
-python -m msi_explorer._cli --check || { echo "Self-check failed; see docs/TROUBLESHOOTING.md"; exit 1; }
-echo "Done. Start with ./launch_msi_explorer.sh   (quick start: docs/QUICKSTART.md)"
+conda activate msi-spa
+python -m msi_spa._cli --check || { echo "Self-check failed; see docs/TROUBLESHOOTING.md"; exit 1; }
+echo "Done. Start with ./launch_msi_spa.sh   (quick start: docs/QUICKSTART.md)"

@@ -1,0 +1,30 @@
+name: MSI-Spa
+display_name: MSI-Spa
+contributions:
+  commands:
+    - id: MSI-Spa.get_reader
+      python_name: msi_spa._reader:napari_get_reader
+      title: Open data with MSI-Spa
+    - id: MSI-Spa.write_multiple
+      python_name: msi_spa._writer:write_multiple
+      title: Save multi-layer data with MSI-Spa
+    - id: MSI-Spa.write_single_image
+      python_name: msi_spa._writer:write_single_image
+      title: Save image data with MSI-Spa
+    - id: MSI-Spa.make_qwidget
+      python_name: msi_spa._widget:MSI_Spa
+      title: Make MSI-Spa
+  readers:
+    - command: msi_spa.get_reader
+      accepts_directories: false
+      filename_patterns: ['*.imzML']
+  writers:
+    - command: MSI-Spa.write_multiple
+      layer_types: ['image*','labels*']
+      filename_extensions: []
+    - command: MSI-Spa.write_single_image
+      layer_types: ['image']
+      filename_extensions: ['.npy']
+  widgets:
+    - command: MSI-Spa.make_qwidget
+      display_name: MSI-Spa

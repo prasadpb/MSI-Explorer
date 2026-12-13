@@ -1,6 +1,6 @@
 # Troubleshooting
 
-First run `msi-explorer --check` inside the `msi-explorer` environment and read the `[FAIL]` lines. Report problems at https://github.com/prasadpb/msi-explorer/issues with the check output and, for installs, `install.log`.
+First run `msi-spa --check` inside the `msi-spa` environment and read the `[FAIL]` lines. Report problems at https://github.com/prasadpb/msi-spa/issues with the check output and, for installs, `install.log`.
 
 ## Installation
 
@@ -9,11 +9,11 @@ First run `msi-explorer --check` inside the `msi-explorer` environment and read 
 | `INSTALL.bat` closes immediately or "not recognized" | Unzip first (do not run inside the zip). Avoid folders with unusual characters or "Program Files". |
 | Could not download Miniforge | No internet, proxy or firewall. Install Miniforge or Anaconda manually, then run `INSTALL.bat` again. |
 | Environment creation fails / very slow | Check internet and disk space (about 5 GB). Behind a proxy set `HTTPS_PROXY` first. Read the last lines of `install.log`. Run the installer again; it resumes. |
-| `Could not find conda` when starting | Run `INSTALL.bat`, or start an Anaconda/Miniforge Prompt and run `conda activate msi-explorer` then `msi-explorer`. |
-| Desktop shortcut missing | Double-click `launch_msi_explorer.bat` in the MSI-Explorer folder. |
-| `napari requires Qt >= 6.7.0, but PyQt5` (or similar Qt message) | Mixed Qt packages in the env. Recreate it: `conda env remove -n msi-explorer`, then run `INSTALL.bat` again. Do not `pip install` Qt packages by hand. |
-| After `git pull` something fails to import | `conda activate msi-explorer`, then `pip install -e .` in the repository folder. |
-| Plug-in not listed in napari | Use `msi-explorer`, or `Plugins > MSI-Explorer`. Check that `msi-explorer --check` shows `MSI-Explorer` and `napari` as ok. |
+| `Could not find conda` when starting | Run `INSTALL.bat`, or start an Anaconda/Miniforge Prompt and run `conda activate msi-spa` then `msi-spa`. |
+| Desktop shortcut missing | Double-click `launch_msi_spa.bat` in the MSI-Spa folder. |
+| `napari requires Qt >= 6.7.0, but PyQt5` (or similar Qt message) | Mixed Qt packages in the env. Recreate it: `conda env remove -n msi-spa`, then run `INSTALL.bat` again. Do not `pip install` Qt packages by hand. |
+| After `git pull` something fails to import | `conda activate msi-spa`, then `pip install -e .` in the repository folder. |
+| Plug-in not listed in napari | Use `msi-spa`, or `Plugins > MSI-Spa`. Check that `msi-spa --check` shows `MSI-Spa` and `napari` as ok. |
 
 ## Loading data
 

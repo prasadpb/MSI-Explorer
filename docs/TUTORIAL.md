@@ -1,6 +1,6 @@
 # Tutorial: the analysis tools
 
-The bundled example (`src/msi_explorer/_tests/data/Example_Processed.imzML`) has only 9 spectra and is meant to check that the installation works, not to demonstrate segmentation. Use your own dataset for the steps below. Every tool states the normalization, mask and tolerance it used; keep them with your results.
+The bundled example (`src/msi_spa/_tests/data/Example_Processed.imzML`) has only 9 spectra and is meant to check that the installation works, not to demonstrate segmentation. Use your own dataset for the steps below. Every tool states the normalization, mask and tolerance it used; keep them with your results.
 
 ## Select a database (once per session)
 **Select** opens the database list; `Metabolite_database_ver2` is built in. Your own CSV needs the columns *neutral monoisotopic mass, name, formula* (header optional). Choose polarity (**Charge**) and **Adduct**; the m/z of each entry is the neutral mass plus the adduct. Positive and negative modes are not interchangeable: use the polarity your file was acquired in.
@@ -24,4 +24,4 @@ The bundled example (`src/msi_explorer/_tests/data/Example_Processed.imzML`) has
 Load, view metadata, pre-process, select database, targeted images, segmentation, patterns/co-localization, registration (if you have an optical image), annotation of the ions that matter, then confirm by orthogonal evidence outside this tool.
 
 ## Reporting results
-Give: software version (`msi-explorer --version`), normalization and order of operations, noise/hotspot settings, mass tolerance in ppm, polarity and adduct, pixel mask, segmentation method/k/seed, annotation sources with retrieval dates.
+Give: software version (`msi-spa --version`), normalization and order of operations, noise/hotspot settings, mass tolerance in ppm, polarity and adduct, pixel mask, segmentation method/k/seed, annotation sources with retrieval dates.

@@ -11,7 +11,7 @@ Choose a **Provider** in the window:
 
 ### Anthropic API
 
-1. `pip install "msi-explorer[llm]"` (installs the `anthropic` package; or `pip install anthropic`). Install it inside the `msi-explorer` conda environment.
+1. `pip install "msi-spa[llm]"` (installs the `anthropic` package; or `pip install anthropic`). Install it inside the `msi-spa` conda environment.
 2. Provide an API key from your own Anthropic account: set the `ANTHROPIC_API_KEY` environment variable before starting, or type the key into the chat window (kept in memory only, never written to disk, logs or exports).
 3. Load a dataset, then click **Chat agent**.
 

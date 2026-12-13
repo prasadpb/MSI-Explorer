@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it and the original MSI-Explorer."
+title: "MSI-Spa"
+type: software
+version: 2.0.0a1
+license: BSD-3-Clause
+repository-code: "https://github.com/prasadpb/MSI-Spa"
+authors:
+  - family-names: Phapale
+    given-names: Prasad
+references:
+  - type: software
+    title: "MSI-Explorer"
+    authors:
+      - family-names: Kowitz
+        given-names: Lennart
+      - family-names: Lampen
+        given-names: Peter
+    repository-code: "https://github.com/MMV-Lab/MSI-Explorer"
+    license: BSD-3-Clause

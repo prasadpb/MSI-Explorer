@@ -1,4 +1,4 @@
-# MSI-Explorer validation plan
+# MSI-Spa validation plan
 
 Status: **DRAFT, awaiting sign-off** (see the sign-off table at the end).
 Scope: acceptance criteria for every v2 feature and for the planned LLM chat agent. The agent is not implemented until this document is signed off.
@@ -11,11 +11,11 @@ Scope: acceptance criteria for every v2 feature and for the planned LLM chat age
 4. **No silent data loss:** dropped pixels, peaks or spectra are counted and logged.
 5. **Tests are offline and deterministic:** bundled example data or simulated data; recorded fixtures for databases; fixed seeds.
 6. **Three evidence tiers**, stated per item below:
-   - **A - automated:** a unit test in `src/msi_explorer/_tests/` with a pass criterion that can fail.
+   - **A - automated:** a unit test in `src/msi_spa/_tests/` with a pass criterion that can fail.
    - **U - user-tested:** checked by the user in napari on real data (Windows), no automated proof.
    - **O - open:** not yet validated; stated as a limitation.
 
-Automated tests run headless: `QT_API=pyqt5 QT_QPA_PLATFORM=offscreen pytest src/msi_explorer/_tests`. The two napari-viewer GUI tests (`test_widget.py`) need a real display and are not part of the headless suite.
+Automated tests run headless: `QT_API=pyqt5 QT_QPA_PLATFORM=offscreen pytest src/msi_spa/_tests`. The two napari-viewer GUI tests (`test_widget.py`) need a real display and are not part of the headless suite.
 
 ## 1. Features already implemented
 

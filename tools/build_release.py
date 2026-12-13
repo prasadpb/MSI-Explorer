@@ -1,4 +1,4 @@
-"""Build dist/MSI-Explorer-<version>.zip from the committed tree (git archive).
+"""Build dist/MSI-Spa-<version>.zip from the committed tree (git archive).
 
 Usage: python tools/build_release.py [git-ref]   (default HEAD)
 The zip is what you hand to colleagues: unzip, double-click INSTALL.bat
@@ -15,8 +15,8 @@ cfg = configparser.ConfigParser()
 cfg.read(os.path.join(root, "setup.cfg"))
 version = cfg["metadata"]["version"].strip()
 os.makedirs(os.path.join(root, "dist"), exist_ok=True)
-out = os.path.join(root, "dist", f"MSI-Explorer-{version}.zip")
+out = os.path.join(root, "dist", f"MSI-Spa-{version}.zip")
 subprocess.check_call(
-    ["git", "archive", "--format=zip", f"--prefix=MSI-Explorer-{version}/",
+    ["git", "archive", "--format=zip", f"--prefix=MSI-Spa-{version}/",
      "-o", out, ref], cwd=root)
 print("wrote", out)

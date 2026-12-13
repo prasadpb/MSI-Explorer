@@ -37,7 +37,7 @@ or numbers from them into committed files.
    non-zero exit.
 3. Investigate what is flagged (CHANGED, SLOWER, FAIL, exit != 0). Fix in small
    steps, each with a test (headless: set `QT_API=pyqt5` and
-   `QT_QPA_PLATFORM=offscreen`; `python -m pytest src/msi_explorer/_tests` runs
+   `QT_QPA_PLATFORM=offscreen`; `python -m pytest src/msi_spa/_tests` runs
    clean as one command as of 2026-12-13 — a prior crash in the whole-suite run
    was `test_metadata.py` constructing a `QWidget` with no `QApplication`, fixed
    by adding the same `app` fixture the other GUI tests use. If a future whole-

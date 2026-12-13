@@ -77,10 +77,10 @@ def run_once(path, a):
     global _peak_rss_bytes
     _peak_rss_bytes = 0
     rows = []
-    from msi_explorer._maldi_ms_data import Maldi_MS
-    from msi_explorer._mean_spectrum import mean_spectrum
-    from msi_explorer._segmentation import bin_spectra, make_bins
-    from msi_explorer._targeted import batch_ion_images
+    from msi_spa._maldi_ms_data import Maldi_MS
+    from msi_spa._mean_spectrum import mean_spectrum
+    from msi_spa._segmentation import bin_spectra, make_bins
+    from msi_spa._targeted import batch_ion_images
 
     ms = timed("load", lambda: Maldi_MS(path), rows)
     spectra = ms.get_all_spectra()

@@ -4,7 +4,7 @@ Run by hand (needs internet); the tests never touch the network:
 
     python tools/record_fixtures.py [--sources chebi lipidmaps pubchem]
 
-Only masses/formulas are sent. Output: src/msi_explorer/_tests/data/online/
+Only masses/formulas are sent. Output: src/msi_spa/_tests/data/online/
 recorded.json, keyed by request, each with its response text and date.
 """
 import argparse
@@ -15,7 +15,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 os.environ.setdefault("QT_API", "pyqt5")
 
-from msi_explorer import _online_db as db  # noqa: E402
+from msi_spa import _online_db as db  # noqa: E402
 
 QUERIES = {
     "chebi": [("M + H", 419.2792, 5.0), ("M - H", 179.0561, 5.0)],
@@ -24,7 +24,7 @@ QUERIES = {
 }
 SOURCES = {"chebi": db.ChebiSource(), "lipidmaps": db.LipidMapsSource(),
            "pubchem": db.PubChemSource()}
-OUT = os.path.join(os.path.dirname(__file__), "..", "src", "msi_explorer",
+OUT = os.path.join(os.path.dirname(__file__), "..", "src", "msi_spa",
                    "_tests", "data", "online", "recorded.json")
 
 

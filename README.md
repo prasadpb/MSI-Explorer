@@ -1,60 +1,59 @@
-# MSI-Explorer
+# MSI-Spa
 
-[![License BSD-3](https://img.shields.io/pypi/l/MSI-Explorer.svg?color=green)](https://github.com/MMV-Lab/MSI-Explorer/raw/main/LICENSE)
-[![PyPI](https://img.shields.io/pypi/v/MSI-Explorer.svg?color=green)](https://pypi.org/project/MSI-Explorer)
-[![Python Version](https://img.shields.io/pypi/pyversions/MSI-Explorer.svg?color=green)](https://python.org)
-[![tests](https://github.com/MMV-Lab/MSI-Explorer/workflows/tests/badge.svg)](https://github.com/MMV-Lab/MSI-Explorer/actions)
-[![codecov](https://codecov.io/gh/MMV-Lab/MSI-Explorer/branch/main/graph/badge.svg?token=LR8CU032ZD)](https://codecov.io/gh/MMV-Lab/MSI-Explorer)
-[![napari hub](https://img.shields.io/endpoint?url=https://api.napari-hub.org/shields/MSI-Explorer)](https://napari-hub.org/plugins/MSI-Explorer)
+[![License BSD-3](https://img.shields.io/pypi/l/MSI-Spa.svg?color=green)](https://github.com/prasadpb/MSI-Spa/raw/main/LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/MSI-Spa.svg?color=green)](https://pypi.org/project/MSI-Spa)
+[![Python Version](https://img.shields.io/pypi/pyversions/MSI-Spa.svg?color=green)](https://python.org)
+[![tests](https://github.com/prasadpb/MSI-Spa/workflows/tests/badge.svg)](https://github.com/prasadpb/MSI-Spa/actions)
+[![napari hub](https://img.shields.io/endpoint?url=https://api.napari-hub.org/shields/MSI-Spa)](https://napari-hub.org/plugins/MSI-Spa)
 
 # User Manual
 
-The MSI-Explorer napari plugin is a powerful tool designed for targeted biochemical annotations in MSI data. This user manual provides a comprehensive guide on how to install, use, and explore the functionalities of the plugin within the napari platform. It covers data import, visualization, mean intensity calculation, region of interest (ROI) analysis, annotation with selected databases and pre-processing such as noise reduction and normalization. 
+The MSI-Spa napari plugin is a powerful tool designed for targeted biochemical annotations in MSI data. This user manual provides a comprehensive guide on how to install, use, and explore the functionalities of the plugin within the napari platform. It covers data import, visualization, mean intensity calculation, region of interest (ROI) analysis, annotation with selected databases and pre-processing such as noise reduction and normalization. 
 
-[MSI-Explorer] 
+[MSI-Spa] 
  
 ## Quick start
 
-**Windows:** unzip the release zip, double-click `INSTALL.bat` (sets up everything, incl. a Desktop shortcut), then start **MSI-Explorer** from the shortcut.
-**macOS/Linux:** `./install.sh`, then `./launch_msi_explorer.sh`.
-**With conda and git:** `git clone`, `conda env create -f environment.yml`, `conda activate msi-explorer`, `msi-explorer`.
+**Windows:** unzip the release zip, double-click `INSTALL.bat` (sets up everything, incl. a Desktop shortcut), then start **MSI-Spa** from the shortcut.
+**macOS/Linux:** `./install.sh`, then `./launch_msi_spa.sh`.
+**With conda and git:** `git clone`, `conda env create -f environment.yml`, `conda activate msi-spa`, `msi-spa`.
 
-Check an installation with `msi-explorer --check`. Update with `git pull`.
+Check an installation with `msi-spa --check`. Update with `git pull`.
 
 Guides: [Quick start](docs/QUICKSTART.md) | [Tutorial](docs/TUTORIAL.md) | [Troubleshooting](docs/TROUBLESHOOTING.md) | [Chat agent](docs/agent.md) | [Several datasets](docs/multi_dataset.md) | [Audit on your data](docs/audit.md) | [Validation plan](docs/VALIDATION_PLAN.md) | [Data sources](docs/data_sources.md) | [Changelog](CHANGELOG.md)
 
-Maintainers: `python tools/build_release.py` builds `dist/MSI-Explorer-<version>.zip` from the committed tree. Headless tests: `QT_QPA_PLATFORM=offscreen pytest src/msi_explorer/_tests`.
+Maintainers: `python tools/build_release.py` builds `dist/MSI-Spa-<version>.zip` from the committed tree. Headless tests: `QT_QPA_PLATFORM=offscreen pytest src/msi_spa/_tests`.
 
-## Analysis tools (v2 branch)
+## Analysis tools
 
 - **Extract targeted images**: ion images for all ions of the selected database(s).
 - **Segmentation**: PCA + k-means, spatially-aware Ward, NMF (descriptive; k is your choice).
 - **Spatial patterns**: rule-based pattern classes (hot-spot, gradient, peripheral, central, segment-specific, diffuse, noise-like) with editable thresholds, data-driven ion groups, and co-localization (Pearson/Spearman, no p-values, trend-corrected r reported). Classes are descriptive, not biological conclusions. Results go to per-class napari layers and a sortable table (CSV/npz export).
 - **Registration**: landmark-based registration (affine or similarity) of an optical image (PNG/JPG/TIFF) to the MSI grid, with fit residuals and leave-one-out error in MSI pixels and um; overlay in napari, optical regions mapped to the MSI ROI (feeds *Mean spectrum of ROI*), and overlay export at optical resolution (display only). The registration is saved as JSON.
-- **Chat agent** (optional, `pip install "msi-explorer[llm]"`, needs your own Anthropic API key): ask for analyses in plain language; it calls the tools above, cannot change data, sends summaries only by default and exports a replayable script. See `docs/agent.md`.
+- **Chat agent** (optional, `pip install "msi-spa[llm]"`, needs your own Anthropic API key): ask for analyses in plain language; it calls the tools above, cannot change data, sends summaries only by default and exports a replayable script. See `docs/agent.md`.
 - **Several datasets** in one session: short `@TAG` in layer names, dataset selector, side-by-side comparison of the same ions with shared contrast and a statistics table. See `docs/multi_dataset.md`.
 - **Online search**: candidates for an m/z from PubChem, ChEBI, LIPID MAPS and a local HMDB/LMDB index you import yourself, with polarity/adduct, ppm tolerance, an optional isotope-pattern check against your spectrum, and source/version/date for every hit. Results are putative annotations (MSI level 3-4), never identifications. See `docs/data_sources.md`.
 
 ## Installation
 
-Do not use `pip install MSI-Explorer` for this version: PyPI serves the older upstream release. Install from this repository into a **fresh** environment (mixing a new NumPy with older compiled packages causes the "module compiled using NumPy 1.x cannot be run in NumPy 2" error):
+Install from this repository (not yet on PyPI) into a **fresh** environment (mixing a new NumPy with older compiled packages causes the "module compiled using NumPy 1.x cannot be run in NumPy 2" error):
 
 ```bash
-git clone -b claude/determined-shannon-2a8m52 https://github.com/prasadpb/MSI-Explorer.git
-cd MSI-Explorer
+git clone https://github.com/prasadpb/MSI-Spa.git
+cd MSI-Spa
 conda env create -f environment.yml
-conda activate msi-explorer
-msi-explorer --check
+conda activate msi-spa
+msi-spa --check
 ```
 
-Without git: `pip install "git+https://github.com/prasadpb/MSI-Explorer.git@claude/determined-shannon-2a8m52"` inside a new environment (`python>=3.9`, `numpy<2` first). Check which copy runs with `pip show msi-explorer` and `python -c "import msi_explorer; print(msi_explorer.__version__, msi_explorer.__file__)"`; the version must start with 2.
+Without git: `pip install "git+https://github.com/prasadpb/MSI-Spa.git"` inside a new environment (`python>=3.9`, `numpy<2` first). Check which copy runs with `pip show msi-spa` and `python -c "import msi_spa; print(msi_spa.__version__, msi_spa.__file__)"`; the version must start with 2.
 
 ## Usage
 Start napari from the console with:
 
     napari
 
-Navigate to `Plugins -> MSI-Explorer (MSI-Explorer)`
+Navigate to `Plugins -> MSI-Spa (MSI-Spa)`
 ![Plugin](https://github.com/nmmtsaw/MSI-Explorer_User-Manual/assets/127961719/104718fa-227e-4117-9b52-f674a265d218)
 
 ### 1. Uploading and visualization of mass spectrometry imaging data
@@ -69,7 +68,7 @@ Navigate to `Plugins -> MSI-Explorer (MSI-Explorer)`
 Upon uploading profile mode data, a pop-up appears prompting you to convert it to centroid mode.
 Selecting `Yes` converts the data, while `No` keeps it in its original profile format.
 
-![profile_centroid](https://github.com/nmmtsaw/MSI-Explorer-Manual/assets/127961719/5eecf5c2-e9b5-45da-a620-6dfaad058faf)
+![profile_centroid](https://github.com/nmmtsaw/MSI-Spa-Manual/assets/127961719/5eecf5c2-e9b5-45da-a620-6dfaad058faf)
 
 ### 2. Calculating mean (average) intensity
 - To calculate the mean spectrum, click on `Show true mean spectrum`.
@@ -91,7 +90,7 @@ It is recommended to use `Multi` panel view.
 The image can be displayed by `Show image` and the data can be exported as `.csv` file by using `Export spectrum data`.
 
 ### 3. Pre-processing
-The pre-processing capabilities of MSI-Explorer enhance data quality and prepare MSI data for downstream analysis. Pre-processing steps involve: 
+The pre-processing capabilities of MSI-Spa enhance data quality and prepare MSI data for downstream analysis. Pre-processing steps involve: 
 
 
 #### (a) Noise reduction
@@ -159,7 +158,7 @@ the coverage at least stays the same before you submit a pull request.
 ## License
 
 Distributed under the terms of the [BSD-3] license,
-"MSI-Explorer" is free and open source software
+"MSI-Spa" is free and open source software
 
 ## Issues
 
@@ -176,9 +175,14 @@ If you encounter any problems, please [file an issue] along with a detailed desc
 [Mozilla Public License 2.0]: https://www.mozilla.org/media/MPL/2.0/index.txt
 [cookiecutter-napari-plugin]: https://github.com/napari/cookiecutter-napari-plugin
 
-[file an issue]: https://github.com/MMV-Lab/MSI-Explorer/issues
+[file an issue]: https://github.com/prasadpb/MSI-Spa/issues
 
 [napari]: https://github.com/napari/napari
 [tox]: https://tox.readthedocs.io/en/latest/
 [pip]: https://pypi.org/project/pip/
 [PyPI]: https://pypi.org/
+
+
+## Origin and acknowledgements
+
+MSI-Spa is derived from [MSI-Explorer](https://github.com/MMV-Lab/MSI-Explorer) (BSD-3-Clause) by Lennart Kowitz and Peter Lampen, MMV-Lab. The imzML loading, spectrum/ion-image windows, database annotation and metadata windows build on their code. All later additions (targeted extraction, segmentation, spatial patterns, registration, online search, performance engine, chat agent, audit and benchmark tools) are new in MSI-Spa. The original authors are not responsible for MSI-Spa and do not endorse it. If you use MSI-Spa, please also cite the original MSI-Explorer; see `CITATION.cff`.

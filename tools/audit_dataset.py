@@ -1,4 +1,4 @@
-"""Automated audit of MSI-Explorer on YOUR imzML file(s).
+"""Automated audit of MSI-Spa on YOUR imzML file(s).
 
 Runs every headless feature (load, metadata, ion images, mean spectrum,
 top peaks, targeted extraction, all pre-processing options, segmentation,
@@ -128,10 +128,10 @@ def h(obj):
 
 # ----------------------------------------------------------------------
 def audit(path, idx, args, rep):
-    from msi_explorer._maldi_ms_data import Maldi_MS
-    from msi_explorer.llm.privacy import contains_array_like
-    from msi_explorer.llm.session import AnalysisSession
-    from msi_explorer.llm.tools import run_tool
+    from msi_spa._maldi_ms_data import Maldi_MS
+    from msi_spa.llm.privacy import contains_array_like
+    from msi_spa.llm.session import AnalysisSession
+    from msi_spa.llm.tools import run_tool
 
     tag = f"file{idx}"
     rnd = random.Random(args.seed)
@@ -278,7 +278,7 @@ def audit(path, idx, args, rep):
         s.note(f"one ion image: {time.perf_counter() - t:.3f} s")
 
     with Step(rep, f"{tag}: mean spectrum conserves total intensity") as s:
-        from msi_explorer._mean_spectrum import mean_spectrum
+        from msi_spa._mean_spectrum import mean_spectrum
         t = time.perf_counter()
         mz, mean, nused = mean_spectrum(ms.spectra)
         s.note(f"{time.perf_counter() - t:.2f} s, {len(mz)} points, "
@@ -459,7 +459,7 @@ def write_reports(rep, out_dir, name):
     with open(jpath, "w", encoding="utf-8") as f:
         json.dump({"meta": rep.meta, "steps": rep.steps}, f, indent=1)
     bad = [s for s in rep.steps if s["status"] in (FAIL, WARN)]
-    lines = ["# MSI-Explorer audit", "",
+    lines = ["# MSI-Spa audit", "",
              f"Run: {time.strftime('%Y-%m-%d %H:%M:%S')}  ",
              f"Platform: {rep.meta['environment']['platform']}, "
              f"Python {rep.meta['environment']['python']}", ""]
@@ -511,14 +511,14 @@ def main(argv=None):
     ap.add_argument("--baseline")
     args = ap.parse_args(argv)
 
-    import msi_explorer
+    import msi_spa
     rep = Report()
     rep.meta["environment"] = {
         "platform": platform.platform(), "python": platform.python_version(),
         "cpus": os.cpu_count(),
         "ram_gb": round(psutil.virtual_memory().total / 2 ** 30, 1)
         if psutil else None,
-        "msi_explorer": getattr(msi_explorer, "__version__", "?"),
+        "msi_spa": getattr(msi_spa, "__version__", "?"),
         "numpy": np.__version__}
     try:
         import numba

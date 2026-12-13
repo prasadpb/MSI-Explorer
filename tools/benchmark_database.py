@@ -58,7 +58,7 @@ NAT = {"C": 0.0107, "H": 0.000115, "N": 0.00364, "O": 0.00038}  # M+1 / atom
 
 
 def read_db(path):
-    from msi_explorer._dbio import read_database
+    from msi_spa._dbio import read_database
     entries, skipped = read_database(path)
     return [(float(mz), name, desc) for mz, name, desc in entries], skipped
 
@@ -114,14 +114,14 @@ def fwhm_ppm(mz, rp200):
 
 def natural_m1(formula):
     """First-order natural M+1 (13C, 2H, 15N, 17O) relative to M0."""
-    from msi_explorer._formulas import parse_formula
+    from msi_spa._formulas import parse_formula
     c = parse_formula(formula)
     return sum(c.get(el, 0) * f for el, f in NAT.items())
 
 
 def natural_d(formula):
     """Natural abundance of one 2H relative to M0 (nH x 0.0115 %)."""
-    from msi_explorer._formulas import parse_formula
+    from msi_spa._formulas import parse_formula
     return parse_formula(formula).get("H", 0) * 0.000115
 
 
@@ -182,7 +182,7 @@ def pixel_counts(spectra, coords, shape, acquired, targets, tol,
                  sideband_ppm, chunk=60):
     """Number of acquired pixels above 3 SD (noise from the side bands) for
     each target; no images are kept (decoys)."""
-    from msi_explorer._targeted import batch_ion_images
+    from msi_spa._targeted import batch_ion_images
 
     out = np.zeros(len(targets), dtype=int)
     offs = (1 - sideband_ppm * 1e-6, 1.0, 1 + sideband_ppm * 1e-6)
@@ -222,10 +222,10 @@ def make_decoys(mzs, per_entry, rng, min_ppm=40.0, max_ppm=300.0,
 def run(imzml, dbpath, out, tol=5.0, snr_min=3.0, sideband_ppm=30.0,
         search_ppm=10.0, seed=0, rp=120000.0, min_pixels=100,
         roi_mask=None, log=print):
-    from msi_explorer import _patterns
-    from msi_explorer._maldi_ms_data import Maldi_MS
-    from msi_explorer._targeted import batch_ion_images
-    from msi_explorer.llm.session import AnalysisSession
+    from msi_spa import _patterns
+    from msi_spa._maldi_ms_data import Maldi_MS
+    from msi_spa._targeted import batch_ion_images
+    from msi_spa.llm.session import AnalysisSession
 
     rep = {"run": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
            "parameters": dict(tol_ppm=tol, min_prominence=snr_min,

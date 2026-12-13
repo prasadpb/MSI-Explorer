@@ -1,29 +1,29 @@
-# MSI-Explorer quick start
+# MSI-Spa quick start
 
 ## 1. Install (once, about 10-20 minutes)
 
 **Windows:** unzip the release zip anywhere (not inside "Program Files"), then double-click `INSTALL.bat`.
-It installs Miniforge if no conda is found, creates the environment `msi-explorer` (napari, scikit-learn, the plug-in), runs a self-check and puts an **MSI-Explorer** shortcut on your Desktop. Needs internet. Log: `install.log`.
+It installs Miniforge if no conda is found, creates the environment `msi-spa` (napari, scikit-learn, the plug-in), runs a self-check and puts an **MSI-Spa** shortcut on your Desktop. Needs internet. Log: `install.log`.
 
 **macOS / Linux:** `./install.sh`
 
 **Already have conda / git?**
 
-    git clone https://github.com/prasadpb/msi-explorer
-    cd msi-explorer
+    git clone https://github.com/prasadpb/msi-spa
+    cd msi-spa
     conda env create -f environment.yml
 
 Update later with `git pull` (editable install; no reinstall) or by running `INSTALL.bat` again with a newer zip.
 
 ## 2. Start
 
-Desktop shortcut **MSI-Explorer** (or `launch_msi_explorer.bat` / `./launch_msi_explorer.sh`). napari opens with the plug-in docked.
-Without the shortcut: `conda activate msi-explorer`, then `msi-explorer`.
+Desktop shortcut **MSI-Spa** (or `launch_msi_spa.bat` / `./launch_msi_spa.sh`). napari opens with the plug-in docked.
+Without the shortcut: `conda activate msi-spa`, then `msi-spa`.
 
 ## 3. Check the installation
 
-    conda activate msi-explorer
-    msi-explorer --check
+    conda activate msi-spa
+    msi-spa --check
 
 Every line should say `[ok]`. If not, see [TROUBLESHOOTING.md](TROUBLESHOOTING.md) and send the output with your report.
 

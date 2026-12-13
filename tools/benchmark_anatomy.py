@@ -234,8 +234,8 @@ def run(he_path, imzml, out, roi_mask=None, regions=None, ions_csv=None,
     matplotlib.use("Agg")
     import matplotlib.image as mpimg
     import matplotlib.pyplot as plt
-    from msi_explorer._maldi_ms_data import Maldi_MS
-    from msi_explorer.llm.session import AnalysisSession
+    from msi_spa._maldi_ms_data import Maldi_MS
+    from msi_spa.llm.session import AnalysisSession
 
     os.makedirs(out, exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -292,7 +292,7 @@ def run(he_path, imzml, out, roi_mask=None, regions=None, ions_csv=None,
     log("wrote registration overlay and painting template")
 
     if regions:
-        from msi_explorer._segmentation import segment
+        from msi_spa._segmentation import segment
         reg_lab = read_regions(regions, shape)
         res = segment(sess.spectra, sess.coordinates, k=k, seed=seed,
                       shape=shape)
@@ -301,7 +301,7 @@ def run(he_path, imzml, out, roi_mask=None, regions=None, ions_csv=None,
                                **score_segmentation(seg, reg_lab, band, agree)}
         if ions_csv:
             import csv
-            from msi_explorer._targeted import batch_ion_images
+            from msi_spa._targeted import batch_ion_images
             with open(ions_csv, newline="", encoding="utf-8") as fh:
                 rows = [r for r in csv.DictReader(fh)
                         if r["detected"] == "True"]

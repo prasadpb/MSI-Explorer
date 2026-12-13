@@ -1,14 +1,14 @@
 @echo off
 setlocal enabledelayedexpansion
-REM One-click installer for MSI-Explorer (Windows). Double-click this file.
-REM Creates/updates the conda env "msi-explorer" from environment.yml,
+REM One-click installer for MSI-Spa (Windows). Double-click this file.
+REM Creates/updates the conda env "msi-spa" from environment.yml,
 REM installs Miniforge first if no conda is found, runs a self-check and
 REM puts a shortcut on the Desktop. Everything is logged to install.log.
 cd /d "%~dp0"
 set "LOG=%~dp0install.log"
-echo MSI-Explorer install started %DATE% %TIME% > "%LOG%"
+echo MSI-Spa install started %DATE% %TIME% > "%LOG%"
 echo.
-echo  MSI-Explorer installer - this can take 10-20 minutes the first time.
+echo  MSI-Spa installer - this can take 10-20 minutes the first time.
 echo  Details are written to: %LOG%
 echo.
 
@@ -34,26 +34,26 @@ if %errorlevel%==0 (
     call "!CONDA_ACT!\Scripts\activate.bat" "!CONDA_ACT!"
 )
 
-echo Creating/updating the environment "msi-explorer" ...
-call conda env list | findstr /b /c:"msi-explorer " >nul
+echo Creating/updating the environment "msi-spa" ...
+call conda env list | findstr /b /c:"msi-spa " >nul
 if %errorlevel%==0 (
-    call conda env update -n msi-explorer -f environment.yml --prune >> "%LOG%" 2>&1
+    call conda env update -n msi-spa -f environment.yml --prune >> "%LOG%" 2>&1
 ) else (
     call conda env create -f environment.yml >> "%LOG%" 2>&1
 )
 if errorlevel 1 goto :fail_env
 
-call conda activate msi-explorer
+call conda activate msi-spa
 echo.
 echo Running self-check ...
-python -m msi_explorer._cli --check
+python -m msi_spa._cli --check
 if errorlevel 1 goto :fail_check
 
 REM Desktop shortcut to the launcher
-powershell -NoProfile -Command "$s=(New-Object -COM WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\MSI-Explorer.lnk'); $s.TargetPath='%~dp0launch_msi_explorer.bat'; $s.WorkingDirectory='%~dp0'; $s.Save()" >> "%LOG%" 2>&1
+powershell -NoProfile -Command "$s=(New-Object -COM WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\MSI-Spa.lnk'); $s.TargetPath='%~dp0launch_msi_spa.bat'; $s.WorkingDirectory='%~dp0'; $s.Save()" >> "%LOG%" 2>&1
 echo.
-echo  Done. Start MSI-Explorer with the "MSI-Explorer" shortcut on your Desktop
-echo  (or double-click launch_msi_explorer.bat in this folder).
+echo  Done. Start MSI-Spa with the "MSI-Spa" shortcut on your Desktop
+echo  (or double-click launch_msi_spa.bat in this folder).
 echo  Quick start: docs\QUICKSTART.md
 pause
 exit /b 0

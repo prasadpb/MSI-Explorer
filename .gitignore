@@ -98,8 +98,8 @@ venv/
 /local_config.json
 /regions.png
 *.imzML
-!src/msi_explorer/_tests/data/Example_Processed.imzML
+!src/msi_spa/_tests/data/Example_Processed.imzML
 *.ibd
-!src/msi_explorer/_tests/data/Example_Processed.ibd
+!src/msi_spa/_tests/data/Example_Processed.ibd
 /HANDOFF_PRIVATE.md
 /pharma-database-2.csv

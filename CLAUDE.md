@@ -1,11 +1,11 @@
-# MSI-Explorer: agent guide
+# MSI-Spa: agent guide
 
 napari plugin for MALDI-MSI (imzML) analysis. v2 goals: (1) rigorous annotation and preprocessing, (2) online database search, (3) spatial pattern / co-localization classification of ion images, (4) LLM chat agent for analysis. See `docs/VALIDATION_PLAN.md` for acceptance criteria (to be written; the user signs off).
 
 **Starting a session: read `docs/HANDOFF.md` first** (state, the test loop, open work).
 
 ## Layout
-Current (v1): `src/msi_explorer/` — `_widget.py` (main dock widget), `_selection.py` (spectrum/ion-image window), `_maldi_ms_data.py` (`Maldi_MS`: loading, normalization, noise, hotspots, centroiding), `_database.py`, `_metadata.py`, `_reader.py`, `_writer.py`, `_tests/`.
+Current (v1): `src/msi_spa/` — `_widget.py` (main dock widget), `_selection.py` (spectrum/ion-image window), `_maldi_ms_data.py` (`Maldi_MS`: loading, normalization, noise, hotspots, centroiding), `_database.py`, `_metadata.py`, `_reader.py`, `_writer.py`, `_tests/`.
 
 Target (v2), migrate incrementally, don't big-bang:
 - `core/` headless computation, no Qt/napari imports
@@ -17,7 +17,7 @@ Target (v2), migrate incrementally, don't big-bang:
 ## Commands
 ```bash
 pip install -e ".[testing]"
-QT_QPA_PLATFORM=offscreen pytest src/msi_explorer/_tests
+QT_QPA_PLATFORM=offscreen pytest src/msi_spa/_tests
 pre-commit run --all-files
 ```
 

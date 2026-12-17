@@ -61,14 +61,15 @@ or numbers from them into committed files.
    peak (within 1 ppm) as one detection in all summaries.
 5. Verify on real data: mass-error window, isobar column, multi-dataset, chat
    agent (needs a key or local Ollama), installer on a second PC.
-6. ~~Peak memory (about 2.5x the file size).~~ Done 2026-12-13; see
-   `docs/performance.md`'s dated section for the real-data measurement
-   (closer to ~1.75x and falling with file size, not a fixed ~2.5x), the
-   Windows fix to `tools/benchmark_performance.py`, and a `mean_spectrum`
-   vectorisation fix with before/after numbers and the trade-offs
-   considered. Still open there: pass-2 of `mean_spectrum` (binning
-   hundreds of millions of peaks onto a multi-million-entry axis) is the
-   real remaining cost on large datasets and wasn't touched.
+6. ~~Peak memory (about 2.5x the file size).~~ ~~`mean_spectrum`
+   performance.~~ Done 2026-12-13 and 2026-12-17; see `docs/performance.md`'s
+   two dated sections: the real-data memory measurement (closer to ~1.75x
+   the file size and falling with file size, not a fixed ~2.5x), the
+   Windows fix to `tools/benchmark_performance.py`, and two `mean_spectrum`
+   fixes (pass-1 key-range vectorisation, then the pass-2 merge/bin fix
+   that turned out to be the real cost) with before/after numbers and the
+   trade-offs considered for each. Real-dataset `mean_spectrum`: ~34-40 s
+   before either fix, ~3.8 s after both (~9-10x).
 
 ## Hard rules for this machine
 

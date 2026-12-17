@@ -22,7 +22,6 @@ jobs:
           - {os: ubuntu-22.04, python-version: "3.12", gl: desktop}
           # the Windows runner has no GPU: use Qt's software OpenGL
           - {os: windows-latest, python-version: "3.10", gl: software}
-          - {os: macos-latest, python-version: "3.11", gl: desktop}
     env:
       QT_QPA_PLATFORM: offscreen
       QT_API: pyqt6

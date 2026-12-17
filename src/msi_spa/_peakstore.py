@@ -409,7 +409,30 @@ def _spectrum_mz_range(mz, mz_start, length, sel, lo_out, hi_out):
         hi_out[k] = hi
 
 
-def mean_spectrum(store, indices=None, decimals=4, chunk_peaks=4_000_000):
+@njit(cache=True)
+def _merge_accumulate(mz, inten, mz_start, int_start, length, sel, scale, k0,
+                       sums, seen):
+    """Single compiled pass over every peak of every spectrum in ``sel``:
+    accumulate its intensity into ``sums`` at the merged-axis key
+    ``round(mz * scale) - k0`` and mark ``seen``. Replaces concatenating all
+    selected spectra's m/z and intensity into temporary float64 arrays and
+    then calling ``np.bincount``/fancy-index assignment on them -- those
+    copies, not the key range in pass 1, are what dominate real multi-
+    -million-peak data. Kept serial (no ``prange``): several spectra can
+    hash to the same key, and numba has no atomic add for arbitrary CPU
+    scatter writes, so parallelising this loop would race."""
+    for k in range(sel.shape[0]):
+        i = sel[k]
+        m0 = mz_start[i]
+        i0 = int_start[i]
+        ln = length[i]
+        for j in range(ln):
+            key = int(np.rint(mz[m0 + j] * scale)) - k0
+            sums[key] += inten[i0 + j]
+            seen[key] = True
+
+
+def mean_spectrum(store, indices=None, decimals=4):
     """Per-pixel mean spectrum ``(mz, mean, n_used)`` of all/selected spectra.
 
     Same convention as ``_mean_spectrum.mean_spectrum``: with a shared m/z
@@ -465,25 +488,11 @@ def mean_spectrum(store, indices=None, decimals=4, chunk_peaks=4_000_000):
         raise ValueError("m/z range too wide for the fast mean spectrum")
     sums = np.zeros(span, dtype=np.float64)
     seen = np.zeros(span, dtype=np.bool_)
-    a = 0
-    while a < n:
-        b, peaks = a, 0
-        while b < n and (peaks == 0 or peaks + store.length[idx[b]]
-                         <= chunk_peaks):
-            peaks += int(store.length[idx[b]])
-            b += 1
-        part = idx[a:b]
-        mz = np.concatenate([store.mz[int(store.mz_start[i]):
-                                      int(store.mz_start[i] + store.length[i])]
-                             for i in part]).astype(np.float64)
-        inten = np.concatenate([store.inten[int(store.int_start[i]):
-                                            int(store.int_start[i]
-                                                + store.length[i])]
-                                for i in part]).astype(np.float64)
-        key = np.rint(mz * scale).astype(np.int64) - k0
-        sums += np.bincount(key, weights=inten, minlength=span)
-        seen[key] = True
-        a = b
+    # pass 2: merge every selected spectrum's peaks onto the shared axis.
+    # Binning a peak doesn't care about m/z order within its spectrum (each
+    # key is independent), so this runs on ``sel`` regardless of is_sorted.
+    _merge_accumulate(store.mz, store.inten, store.mz_start, store.int_start,
+                       store.length, sel, scale, k0, sums, seen)
     present = np.flatnonzero(seen)
     return (present + k0) / scale, sums[present] / n, n
 

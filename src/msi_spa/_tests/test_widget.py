@@ -1,6 +1,18 @@
+import os
+import sys
+
+import pytest
+
 from msi_spa import MSI_Spa
 
+# GitHub's Windows runners have no GPU/OpenGL context, so napari's canvas
+# cannot be created there (GLError in glGetIntegerv). Run these on a desktop.
+needs_gl = pytest.mark.skipif(
+    sys.platform == "win32" and os.environ.get("GITHUB_ACTIONS") == "true",
+    reason="no OpenGL context on the GitHub Windows runner")
 
+
+@needs_gl
 def test_msi_spa(make_napari_viewer):
     ### Tests if main widget & selection window can be created
     # make viewer
@@ -11,6 +23,7 @@ def test_msi_spa(make_napari_viewer):
     assert True
 
 
+@needs_gl
 def test_metadata(make_napari_viewer):
     ### Tests if metadata window can be created
 

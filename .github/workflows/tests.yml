@@ -24,6 +24,9 @@ jobs:
           - {os: macos-latest, python-version: "3.11"}
     env:
       QT_QPA_PLATFORM: offscreen
+      QT_API: pyqt6
+      # the Windows runner has no GPU: use Qt's software OpenGL
+      QT_OPENGL: ${{ runner.os == 'Windows' && 'software' || 'desktop' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

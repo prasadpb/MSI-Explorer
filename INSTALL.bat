@@ -50,6 +50,13 @@ if errorlevel 1 goto :fail_env
 REM Remember the exact environment so the launcher never has to guess
 > "%~dp0.msi_spa_env" echo !PREFIX!
 call "!CBASE!\Scripts\activate.bat" "!PREFIX!"
+
+echo Installing napari + Qt (PyQt6) and MSI-Spa with pip - this is the slow part ...
+python -m pip install --upgrade pip >> "%LOG%" 2>&1
+python -m pip install "napari[pyqt6]" >> "%LOG%" 2>&1
+if errorlevel 1 goto :fail_env
+python -m pip install -e . >> "%LOG%" 2>&1
+if errorlevel 1 goto :fail_env
 echo.
 echo Running self-check ...
 python -m msi_spa._cli --check

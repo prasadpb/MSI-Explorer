@@ -3,7 +3,7 @@ try:
 
     __version__ = _version("MSI-Spa")
 except Exception:  # not installed as a distribution (running from a checkout)
-    __version__ = "2.0.4"
+    __version__ = "2.0.5"
 
 from ._maldi_ms_data import Maldi_MS
 from ._database import DatabaseWindow

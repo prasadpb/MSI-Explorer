@@ -21,5 +21,5 @@ dependencies:
   - opencv
   - lxml
   - pip:
-      - "napari[all]"
+      - "napari[pyqt6]"
       - -e .

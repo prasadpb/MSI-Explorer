@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.5 (2026-12-17)
+
+- Installer: napari and Qt (PyQt6) and MSI-Spa are installed by explicit pip steps after the conda environment (stops with an error if one fails) instead of relying on the `pip:` block of `environment.yml`, which could leave an environment without any Qt binding. `napari[pyqt6]` replaces `napari[all]`.
+
 ## 2.0.4 (2026-12-17)
 
 - Windows installer/launcher: `INSTALL.bat` records the exact environment folder (`.msi_spa_env`) and `launch_msi_spa.bat` activates it by path, so machines with several conda installations (Anaconda plus Miniforge) no longer report "environment not found".

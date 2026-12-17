@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.3 (2026-12-17)
+
+- CI: tests run on Ubuntu (Python 3.9 and 3.12) and Windows (3.10) with PyQt6; PyQt6 replaces PyQt5 in the `testing` extra; no automatic PyPI publishing.
+- Faster `mean_spectrum` (fused merge/bin pass); benchmark tools (`tools/manuscript_benchmarks.py`, `--imzml` option) and `docs/benchmarks.md` with a measured comparison against Cardinal.
+- Two napari-canvas widget tests are skipped on GitHub's Windows runner (no OpenGL).
+
 ## 2.0.2 (2026-12-13)
 
 - User manual (`docs/MANUAL.md`); in the spectrum window the subtitle "Spectrum explorer" sits on a second row below the heading.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.4 (2026-12-17)
+
+- Windows installer/launcher: `INSTALL.bat` records the exact environment folder (`.msi_spa_env`) and `launch_msi_spa.bat` activates it by path, so machines with several conda installations (Anaconda plus Miniforge) no longer report "environment not found".
+
 ## 2.0.3 (2026-12-17)
 
 - CI: tests run on Ubuntu (Python 3.9 and 3.12) and Windows (3.10) with PyQt6; PyQt6 replaces PyQt5 in the `testing` extra; no automatic PyPI publishing.

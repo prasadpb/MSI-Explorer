@@ -34,16 +34,22 @@ if %errorlevel%==0 (
     call "!CONDA_ACT!\Scripts\activate.bat" "!CONDA_ACT!"
 )
 
-echo Creating/updating the environment "msi-spa" ...
-call conda env list | findstr /b /c:"msi-spa " >nul
-if %errorlevel%==0 (
-    call conda env update -n msi-spa -f environment.yml --prune >> "%LOG%" 2>&1
+for /f "delims=" %%B in ('conda info --base') do set "CBASE=%%B"
+if not defined CBASE goto :fail_env
+set "PREFIX=!CBASE!\envs\msi-spa"
+echo Conda base: !CBASE! >> "%LOG%"
+echo Environment folder: !PREFIX! >> "%LOG%"
+echo Creating/updating the environment "msi-spa" in !PREFIX! ...
+if exist "!PREFIX!\python.exe" (
+    call conda env update -p "!PREFIX!" -f environment.yml --prune >> "%LOG%" 2>&1
 ) else (
-    call conda env create -f environment.yml >> "%LOG%" 2>&1
+    call conda env create -p "!PREFIX!" -f environment.yml >> "%LOG%" 2>&1
 )
 if errorlevel 1 goto :fail_env
 
-call conda activate msi-spa
+REM Remember the exact environment so the launcher never has to guess
+> "%~dp0.msi_spa_env" echo !PREFIX!
+call "!CBASE!\Scripts\activate.bat" "!PREFIX!"
 echo.
 echo Running self-check ...
 python -m msi_spa._cli --check

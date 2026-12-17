@@ -105,3 +105,4 @@ venv/
 /pharma-database-2.csv
 /launch.log
 /manuscript_benchmarks/
+.msi_spa_env
